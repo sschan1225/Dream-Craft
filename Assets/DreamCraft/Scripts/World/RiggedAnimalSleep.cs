@@ -45,7 +45,9 @@ namespace DreamCraft.World
             foreach (var t in pose.GetComponentsInChildren<Transform>())
                 if (!bones.ContainsKey(t.name)) bones[t.name] = t;
 
-            if (!bones.TryGetValue("thigh.L", out var hip)) return; // 뼈 구조가 다르면 몸만 살짝 낮춤
+            if (!bones.TryGetValue("thigh.L", out var thigh)) return; // 뼈 구조가 다르면 그대로
+            // 말/사슴처럼 thigh 위에 골반 뼈(shoulder.L)가 있으면 그 높이를 엉덩이 높이로
+            var hip = thigh.parent != null && thigh.parent.name.StartsWith("shoulder") ? thigh.parent : thigh;
             float hipY = Local(hip).y;
 
             if (!Cache.TryGetValue(cacheKey, out var sol))
@@ -77,79 +79,110 @@ namespace DreamCraft.World
         private Solution Solve(Dictionary<string, Transform> bones, float hipY)
         {
             var sol = new Solution();
-            Vector2 P(string n) { var p = Local(bones[n]); return new Vector2(p.y, p.z); } // (높이, 앞뒤)
+            Vector2 P(Transform t) { var p = Local(t); return new Vector2(p.y, p.z); } // (높이, 앞뒤)
 
-            // 몸통/머리 뼈 중 가장 낮은 곳이 땅에 박히지 않을 만큼만 낮추기
+            var thigh = bones["thigh.L"];
+            var hipBone = thigh.parent != null && thigh.parent.name.StartsWith("shoulder") ? thigh.parent : thigh;
+
+            // 앞다리 뿌리 (호랑이: shoulder.L / 말·사슴·강아지: front_shoulder.L)
+            Transform frontRoot = null;
+            if (bones.TryGetValue("front_thigh.L", out var frontThigh) && frontThigh.parent != null
+                && frontThigh.parent != thigh && !IsAncestorOrSelf(frontThigh.parent, hipBone))
+                frontRoot = frontThigh.parent;
+            bool quadruped = frontRoot != null;
+
+            // 꼬리 뿌리: 꼬리 끝("spine")에서 올라가다 엉덩이 쪽 몸통에 닿기 직전 뼈 (네발 동물만)
+            Transform tailRoot = null;
+            if (quadruped && bones.TryGetValue("spine", out var tip))
+                for (var t = tip; t != null && t.parent != null; t = t.parent)
+                    if (IsAncestorOrSelf(t.parent, hipBone.parent)) { tailRoot = t; break; }
+
+            // 목 뿌리: 머리에서 올라가다 가슴(앞다리 뿌리의 부모)에 닿기 직전 뼈 (네발 동물만)
+            Transform neckRoot = null;
+            if (quadruped)
+            {
+                Transform head = null;
+                foreach (var h in new[] { "jaw", "scull", "head" }) if (bones.TryGetValue(h, out head)) break;
+                if (head != null)
+                    for (var t = head; t != null && t.parent != null; t = t.parent)
+                        if (t.parent == frontRoot.parent) { neckRoot = t; break; }
+            }
+
+            // 몸통 뼈가 땅에 박히지 않을 만큼만 낮추기 (꼬리/목/다리 제외)
             float drop = hipY * 0.55f;
             foreach (var kv in bones)
             {
-                string n = kv.Key;
-                if (n == "jaw" || (n.StartsWith("spine") && !IsTail(bones, n)))
-                    drop = Mathf.Min(drop, Local(kv.Value).y - hipY * 0.05f);
+                var t = kv.Value;
+                if (!kv.Key.StartsWith("spine")) continue;
+                if (tailRoot != null && IsAncestorOrSelf(tailRoot, t)) continue;
+                if (neckRoot != null && IsAncestorOrSelf(neckRoot, t)) continue;
+                drop = Mathf.Min(drop, Local(t).y - hipY * 0.05f);
             }
             drop = Mathf.Max(0f, drop);
             sol.DropRatio = hipY > 0.0001f ? drop / hipY : 0f;
 
             // 뒷다리: 무릎은 앞으로, 발목은 뒤로 접어서 땅에 깔기
-            var hind = Chain(bones, "thigh.L", "shin.L", "foot.L", "toe.L");
+            var hind = Chain(thigh, "shin.L", "foot.L", "toe.L");
             if (hind.Count >= 3)
             {
-                var pts = new List<Vector2>(); foreach (var n in hind) pts.Add(P(n));
+                var pts = new List<Vector2>(); foreach (var t in hind) pts.Add(P(t));
                 var best = SearchChain(pts, drop, hipY, front: false);
-                for (int i = 0; i < hind.Count - 1; i++) sol.Angles[hind[i]] = best[i];
+                for (int i = 0; i < hind.Count - 1; i++) sol.Angles[hind[i].name] = best[i];
             }
 
             // 앞다리: 팔꿈치를 굽혀 땅에 대고 앞발은 앞으로
-            var frontChain = Chain(bones, "shoulder.L", "front_thigh.L", "front_shin.L", "front_foot.L", "front_toe.L");
-            if (frontChain.Count >= 3)
+            if (quadruped)
             {
-                var pts = new List<Vector2>(); foreach (var n in frontChain) pts.Add(P(n));
-                var best = SearchChain(pts, drop, hipY, front: true);
-                for (int i = 0; i < frontChain.Count - 1; i++) sol.Angles[frontChain[i]] = best[i];
-            }
-
-            // 꼬리: 땅에 박히지 않게 들어 올리기
-            string tailRoot = TailRoot(bones);
-            if (tailRoot != null)
-            {
-                var tailPts = new List<Vector2>();
-                var rootPos = P(tailRoot);
-                foreach (var t in bones[tailRoot].GetComponentsInChildren<Transform>())
-                { var p = Local(t); tailPts.Add(new Vector2(p.y, p.z)); }
-                for (int a = 0; a <= 90; a += 5)
+                var front = new List<Transform> { frontRoot };
+                front.AddRange(Chain(frontThigh, "front_shin.L", "front_foot.L", "front_toe.L"));
+                if (front.Count >= 3)
                 {
-                    float minY = float.MaxValue;
-                    foreach (var p in tailPts) minY = Mathf.Min(minY, Rot(p, rootPos, a).x - drop);
-                    if (minY >= hipY * 0.03f) { sol.Angles[tailRoot] = a + 10f; break; }
-                    if (a == 90) sol.Angles[tailRoot] = 90f;
+                    var pts = new List<Vector2>(); foreach (var t in front) pts.Add(P(t));
+                    var best = SearchChain(pts, drop, hipY, front: true);
+                    for (int i = 0; i < front.Count - 1; i++) sol.Angles[front[i].name] = best[i];
                 }
             }
+
+            // 꼬리/목: 땅에 박히면 필요한 만큼만 들어 올리기
+            if (tailRoot != null) sol.Angles[tailRoot.name] = LiftAngle(tailRoot, drop, hipY, +1);
+            if (neckRoot != null) sol.Angles[neckRoot.name] = LiftAngle(neckRoot, drop, hipY, -1);
             return sol;
         }
 
-        private static List<string> Chain(Dictionary<string, Transform> bones, params string[] names)
+        /// <summary>뼈와 그 아래 모든 뼈가 땅 위에 있도록 하는 가장 작은 회전 (sign: +1 꼬리는 뒤로 들기, -1 목은 위로 들기)</summary>
+        private float LiftAngle(Transform root, float drop, float hipY, int sign)
         {
-            var list = new List<string>();
-            foreach (var n in names) { if (bones.ContainsKey(n)) list.Add(n); else break; }
-            return list;
+            var c = new Vector2(Local(root).y, Local(root).z);
+            var pts = new List<Vector2>();
+            foreach (var t in root.GetComponentsInChildren<Transform>()) { var p = Local(t); pts.Add(new Vector2(p.y, p.z)); }
+            for (int a = 0; a <= 90; a += 5)
+            {
+                float minY = float.MaxValue;
+                foreach (var p in pts) minY = Mathf.Min(minY, Rot(p, c, a * sign).x - drop);
+                if (minY >= hipY * 0.03f) return a * sign;
+            }
+            return 90f * sign;
         }
 
-        private static bool IsTail(Dictionary<string, Transform> bones, string name)
+        private static bool IsAncestorOrSelf(Transform ancestor, Transform t)
         {
-            var root = TailRoot(bones);
-            if (root == null) return false;
-            for (var t = bones[name]; t != null; t = t.parent) if (t.name == root) return true;
+            for (; t != null; t = t.parent) if (t == ancestor) return true;
             return false;
         }
 
-        /// <summary>꼬리 끝(뼈 이름 "spine")에서 엉덩이(thigh.L의 부모)까지 올라가서, 엉덩이 바로 아래 뼈</summary>
-        private static string TailRoot(Dictionary<string, Transform> bones)
+        /// <summary>start부터 이름 순서대로 "직접 자식"인 뼈만 이어서 다리 사슬 만들기</summary>
+        private static List<Transform> Chain(Transform start, params string[] names)
         {
-            if (!bones.TryGetValue("spine", out var tip) || !bones.TryGetValue("thigh.L", out var thigh)) return null;
-            var hips = thigh.parent;
-            for (var t = tip; t != null && t.parent != null; t = t.parent)
-                if (t.parent == hips) return t.name;
-            return null;
+            var list = new List<Transform> { start };
+            var cur = start;
+            foreach (var n in names)
+            {
+                Transform next = null;
+                foreach (Transform child in cur) if (child.name == n) { next = child; break; }
+                if (next == null) break;
+                list.Add(next); cur = next;
+            }
+            return list;
         }
 
         private static Vector2 Rot(Vector2 p, Vector2 c, float deg)
@@ -166,7 +199,7 @@ namespace DreamCraft.World
             float bestCost = float.MaxValue;
             var cur = new float[n];
             var pts = new Vector2[chain.Count];
-            int step = front ? 15 : 10;
+            int step = (front || n >= 4) ? 15 : 10;
 
             void Recurse(int idx)
             {
@@ -189,7 +222,11 @@ namespace DreamCraft.World
                         if (pts.Length > 2 && pts[2].y > pts[1].y - 0.13f * hipY) cost += 1f;     // 발목은 무릎보다 뒤
                         if (pts.Length > 3 && pts[3].y < pts[2].y) cost += 1f;                    // 발가락은 발목보다 앞
                     }
-                    else if (pts[pts.Length - 1].y < pts[1].y + 0.2f * hipY) cost += 0.5f;        // 앞발은 팔꿈치보다 앞
+                    else
+                    {
+                        if (pts[pts.Length - 1].y < pts[1].y + 0.2f * hipY) cost += 0.5f;           // 앞발은 팔꿈치보다 앞
+                        cost += Mathf.Max(0f, pts[pts.Length - 1].y - (pts[0].y + 0.55f * hipY)) * 2f; // 너무 멀리 뻗지 않기
+                    }
                     for (int k = 0; k < n; k++) cost += Mathf.Abs(cur[k]) * 0.00001f;             // 덜 꺾인 자세 선호
                     if (cost < bestCost) { bestCost = cost; System.Array.Copy(cur, best, n); }
                     return;
