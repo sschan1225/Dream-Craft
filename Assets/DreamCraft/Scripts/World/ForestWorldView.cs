@@ -351,7 +351,10 @@ namespace DreamCraft.World
 
         private void Select(PlacedItemTag tag)
         {
+            if (_selected == tag) return;
+            if (_selected != null) { var old = _selected.GetComponent<SelectionOutline>(); if (old != null) old.Remove(); }
             _selected = tag;
+            SelectionOutline.Attach(tag.gameObject);
             if (_selectRing == null)
             {
                 var go = new GameObject("SelectRing");
@@ -373,6 +376,7 @@ namespace DreamCraft.World
         public void Deselect()
         {
             bool had = _selected != null;
+            if (_selected != null) { var o = _selected.GetComponent<SelectionOutline>(); if (o != null) o.Remove(); }
             _selected = null;
             if (_selectRing != null) _selectRing.gameObject.SetActive(false);
             if (had) OnSelectionChanged?.Invoke();
