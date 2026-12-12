@@ -187,6 +187,7 @@ namespace DreamCraft.UI
             var dbgColor = new Color(0.17f, 0.16f, 0.38f, 0.9f);
             UIFactory.Button(dbg.transform, "[테스트] +1시간", () => _app.DebugAdvance(TimeSpan.FromHours(1)), dbgColor, 30);
             UIFactory.Button(dbg.transform, "[테스트] +3시간", () => _app.DebugAdvance(TimeSpan.FromHours(3)), dbgColor, 30);
+            UIFactory.Button(dbg.transform, "[테스트] 초기화", () => { ResetGiveUpUI(); _app.DebugResetAll(); LoadDraftFromData(); RefreshAll(); }, dbgColor, 30);
 #endif
             var giveUp = UIFactory.Button(bottom, "잠금 포기하기", StartGiveUpCountdown, new Color(0.35f, 0.23f, 0.43f, 0.92f), 36);
             UIFactory.Size(giveUp, 110);
