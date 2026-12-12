@@ -26,7 +26,10 @@ namespace DreamCraft.World
         private System.Action _tourEnd;
         public bool IsTouring => _touring;
 
-        private float _yaw = 45f, _pitch = 36f, _distance = 24f;
+        private float _yaw = 45f, _pitch = 28f, _distance = 30f;
+        /// <summary>섬 윗면보다 조금 아래를 바라봐서, 섬이 화면 위쪽에 오고 아래(빙산 같은 바위)까지 보이게</summary>
+        private const float PivotDropPerDistance = 0.14f;
+        private float _dropBlend = 1f;
         private Vector2 _downPos, _lastPos;
         private float _downTime;
         private bool _dragging, _pointerDown, _downOverUI;
@@ -63,7 +66,7 @@ namespace DreamCraft.World
             _touring = false;
             _tourEnd = null;
             Pivot.localPosition = Vector3.zero;
-            _pitch = 36f; _distance = 24f;
+            _pitch = 28f; _distance = 30f;
         }
 
         private void UpdateTour()
@@ -103,14 +106,14 @@ namespace DreamCraft.World
                 var t0 = Input.GetTouch(0); var t1 = Input.GetTouch(1);
                 float d = Vector2.Distance(t0.position, t1.position);
                 if (t1.phase == TouchPhase.Began) _lastPinch = d;
-                _distance = Mathf.Clamp(_distance - (d - _lastPinch) * 0.03f, 6f, 40f);
+                _distance = Mathf.Clamp(_distance - (d - _lastPinch) * 0.03f, 6f, 45f);
                 _lastPinch = d;
                 _pointerDown = false; // 핀치 중엔 탭/회전 취소
                 return;
             }
 
             float scroll = Input.mouseScrollDelta.y;
-            if (Mathf.Abs(scroll) > 0.01f) _distance = Mathf.Clamp(_distance - scroll * 1.5f, 6f, 40f);
+            if (Mathf.Abs(scroll) > 0.01f) _distance = Mathf.Clamp(_distance - scroll * 1.5f, 6f, 45f);
 
             if (Input.GetMouseButtonDown(0))
             {
@@ -128,7 +131,7 @@ namespace DreamCraft.World
                 {
                     var delta = pos - _lastPos;
                     _yaw += delta.x * 0.25f;
-                    _pitch = Mathf.Clamp(_pitch - delta.y * 0.15f, 15f, 80f);
+                    _pitch = Mathf.Clamp(_pitch - delta.y * 0.15f, 5f, 80f);
                 }
                 _lastPos = pos;
             }
@@ -151,8 +154,10 @@ namespace DreamCraft.World
         private void ApplyCamera()
         {
             if (Cam == null || Pivot == null) return;
+            _dropBlend = Mathf.MoveTowards(_dropBlend, _touring ? 0f : 1f, Time.deltaTime * 0.6f);
+            var center = Pivot.position + Vector3.down * (_distance * PivotDropPerDistance * _dropBlend);
             var rot = Quaternion.Euler(_pitch, _yaw, 0);
-            Cam.transform.position = Pivot.position + rot * new Vector3(0, 0, -_distance);
+            Cam.transform.position = center + rot * new Vector3(0, 0, -_distance);
             Cam.transform.rotation = rot;
         }
     }

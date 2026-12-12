@@ -17,8 +17,8 @@ namespace DreamCraft.World
 
         // 잔디 색 (텍스처로 부드럽게 섞음)
         private static readonly Color GrassDeep = new Color(0.24f, 0.47f, 0.33f);
-        private static readonly Color GrassMid = new Color(0.36f, 0.62f, 0.38f);
-        private static readonly Color GrassLight = new Color(0.55f, 0.74f, 0.42f);
+        private static readonly Color GrassMid = new Color(0.32f, 0.56f, 0.34f);
+        private static readonly Color GrassLight = new Color(0.48f, 0.68f, 0.38f);
         private static readonly Color Meadow = new Color(0.66f, 0.78f, 0.46f);
         private static readonly Color Moss = new Color(0.20f, 0.40f, 0.34f);
         private static readonly Color Soil = new Color(0.47f, 0.34f, 0.28f);
@@ -60,8 +60,10 @@ namespace DreamCraft.World
         }
 
         // ---------- 윗면: 부드러운 잔디 (매끈한 음영 + 그림 같은 잔디 텍스처) ----------
+        private Texture2D _grassTex;
         private Texture2D GrassTexture()
         {
+            if (_grassTex != null) return _grassTex;
             const int n = 512;
             var tex = new Texture2D(n, n, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 4 };
             var px = new Color[n * n];
@@ -75,7 +77,7 @@ namespace DreamCraft.World
                 Color c = Color.Lerp(GrassMid, GrassLight, Mathf.SmoothStep(0, 1, 0.5f + big * 1.6f));
                 c = Color.Lerp(c, GrassDeep, Mathf.Clamp01(-big * 2.2f - 0.15f));
                 float meadow = Mathf.Clamp01((Fbm(wx * 0.14f + 200, wz * 0.14f + 80, 2) - 0.12f) * 4f);
-                c = Color.Lerp(c, Meadow, meadow * 0.55f);           // 햇살 받은 듯한 밝은 풀밭
+                c = Color.Lerp(c, Meadow, meadow * 0.35f);           // 햇살 받은 듯한 밝은 풀밭
                 float moss = Mathf.Clamp01((Fbm(wx * 0.2f + 400, wz * 0.2f, 2) - 0.14f) * 4f);
                 c = Color.Lerp(c, Moss, moss * 0.6f);                // 이끼 진 곳
                 c *= 1f + mid * 0.22f + fine * 0.12f;
@@ -86,6 +88,7 @@ namespace DreamCraft.World
             }
             tex.SetPixels(px);
             tex.Apply(true);
+            _grassTex = tex;
             return tex;
         }
 
@@ -158,8 +161,39 @@ namespace DreamCraft.World
 
         private void BuildSides()
         {
-            const int segs = 96, rings = 14;
-            const float depth = 6.2f;
+            var cliff = TexturedMat(CliffTexture());
+            // 큰 섬 몸통: 빙산처럼 아래로 길게 뾰족
+            RockBody("IslandSides", transform, Vector3.zero, Radius, 13f, 7.1f, cliff, true, HeightAt);
+            // 몸통 아래에 매달린 작은 바위 뿔들 (불규칙한 실루엣)
+            var spikes = new[] { new Vector3(3.2f, -5.5f, 1.4f), new Vector3(-2.6f, -6.2f, -2.4f), new Vector3(0.8f, -7.5f, -3.4f), new Vector3(-3.4f, -4.6f, 2.6f) };
+            float[] sizes = { 2.6f, 2.2f, 1.6f, 1.8f };
+            for (int i = 0; i < spikes.Length; i++)
+                RockBody("Spike" + i, transform, spikes[i], sizes[i], sizes[i] * 2.6f, 17.3f * (i + 1), cliff, false, null);
+
+            // 주변에 떠 있는 작은 섬들 (하늘에 떠다니는 느낌)
+            var grassMat = TexturedMat(GrassTexture());
+            var minis = new[] { new Vector3(-17f, -3.5f, 9f), new Vector3(16f, 1.5f, -12f), new Vector3(9f, -6f, 18f) };
+            float[] miniR = { 2.4f, 1.6f, 1.9f };
+            for (int i = 0; i < minis.Length; i++)
+            {
+                var mini = new GameObject("MiniIsland" + i).transform;
+                mini.SetParent(transform, false);
+                mini.localPosition = minis[i];
+                float r = miniR[i];
+                RockBody("Body", mini, Vector3.zero, r, r * 3.2f, 41f + i * 13f, cliff, true, null);
+                GrassCap(mini, r, grassMat);
+                mini.gameObject.AddComponent<Bob>().Init(0.25f + i * 0.08f, i * 1.7f);
+            }
+        }
+
+        /// <summary>
+        /// 위가 넓고 아래로 뾰족해지는 바위 덩어리 (빙산을 뒤집은 모양).
+        /// 각도마다 반지름이 조금씩 달라 울퉁불퉁하고, 세로 골이 있어 바위처럼 보여요.
+        /// </summary>
+        private static void RockBody(string name, Transform parent, Vector3 offset, float topRadius, float depth, float seed,
+            Material mat, bool flatTop, System.Func<float, float, float> topHeight)
+        {
+            const int segs = 72, rings = 18;
             var verts = new List<Vector3>();
             var uvs = new List<Vector2>();
             for (int r = 0; r < rings; r++)
@@ -168,15 +202,22 @@ namespace DreamCraft.World
                 for (int s = 0; s <= segs; s++)
                 {
                     float ang = (s % segs) * Mathf.PI * 2f / segs;
-                    float wobble = (Mathf.PerlinNoise(Mathf.Cos(ang) * 2f + 10f, Mathf.Sin(ang) * 2f + t * 3f) - 0.5f);
-                    // 위는 넓고 아래로 갈수록 뾰족 (살짝 볼록한 모양)
-                    float k = Mathf.Pow(1f - t, 0.75f);
-                    float rad = r == 0 ? Radius : Radius * (0.98f * k) + wobble * 1.4f * k;
+                    float cx = Mathf.Cos(ang), sz = Mathf.Sin(ang);
+                    // 큰 굴곡 + 세로 골(바위 결)
+                    float lobe = Mathf.PerlinNoise(cx * 1.3f + seed, sz * 1.3f + t * 1.6f) - 0.5f;
+                    float ridge = Mathf.PerlinNoise(cx * 4f + seed * 2f, sz * 4f + t * 0.6f) - 0.5f;
+                    // 윗부분은 거의 그대로, 아래로 갈수록 빠르게 좁아짐 (살짝 볼록)
+                    float k = Mathf.Pow(1f - t, 1.35f) * (1f + 0.25f * Mathf.Sin(t * Mathf.PI));
+                    float rad = topRadius * (r == 0 ? 1f : k * 0.98f) * (r == 0 ? 1f : 1f + lobe * 0.45f + ridge * 0.22f);
                     rad = Mathf.Max(rad, 0f);
-                    float x = Mathf.Cos(ang) * rad, z = Mathf.Sin(ang) * rad;
-                    float y = r == 0 ? HeightAt(x, z) : -t * depth + wobble * 0.6f * (1f - t) - 0.05f;
-                    verts.Add(new Vector3(x, y, z));
-                    uvs.Add(new Vector2(s / (float)segs * 6f, 1f - t));
+                    float x = cx * rad, z = sz * rad;
+                    float y = r == 0
+                        ? (topHeight != null ? topHeight(x, z) : 0f)
+                        : -t * depth + lobe * depth * 0.08f * (1f - t);
+                    // 맨 아래 끝은 한 점으로 살짝 비켜서 자연스럽게
+                    if (r == rings - 1) { x = topRadius * 0.12f; z = topRadius * -0.08f; y = -depth; }
+                    verts.Add(offset + new Vector3(x, y - (r == 0 ? 0f : 0.02f), z));
+                    uvs.Add(new Vector2(s / (float)segs * Mathf.Max(2f, topRadius * 0.5f), 1f - t));
                 }
             }
             var tris = new List<int>();
@@ -187,13 +228,21 @@ namespace DreamCraft.World
                 int a = r * row + s, b = a + 1, c = a + row + 1, d = a + row;
                 tris.AddRange(new[] { a, b, c, a, c, d });
             }
-            var mesh = new Mesh { name = "IslandSides" };
+            if (!flatTop) // 윗면 뚜껑 (매달린 바위는 위가 보일 수 있어서)
+            {
+                int center = verts.Count;
+                verts.Add(offset); uvs.Add(new Vector2(0.5f, 1f));
+                for (int s = 0; s < segs; s++) tris.AddRange(new[] { center, s + 1, s });
+            }
+            var mesh = new Mesh { name = name, indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
             mesh.SetVertices(verts);
             mesh.SetUVs(0, uvs);
             mesh.SetTriangles(tris, 0);
             mesh.RecalculateNormals();
             // 바깥을 향하도록 확인 (반대면 뒤집기)
-            if (Vector3.Dot(mesh.normals[row + 1], new Vector3(verts[row + 1].x, 0, verts[row + 1].z)) < 0)
+            int probe = row * (rings / 2);
+            var outward = verts[probe] - offset; outward.y = 0;
+            if (Vector3.Dot(mesh.normals[probe], outward) < 0)
             {
                 for (int i = 0; i < tris.Count; i += 3) { int tmp = tris[i + 1]; tris[i + 1] = tris[i + 2]; tris[i + 2] = tmp; }
                 mesh.SetTriangles(tris, 0);
@@ -201,10 +250,38 @@ namespace DreamCraft.World
             }
             mesh.RecalculateBounds();
 
-            var go = new GameObject("IslandSides");
-            go.transform.SetParent(transform, false);
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            go.AddComponent<MeshRenderer>().sharedMaterial = TexturedMat(CliffTexture());
+            go.AddComponent<MeshRenderer>().sharedMaterial = mat;
+        }
+
+        /// <summary>작은 섬 윗면 잔디 (살짝 볼록한 원판)</summary>
+        private static void GrassCap(Transform parent, float radius, Material mat)
+        {
+            const int segs = 48;
+            var verts = new List<Vector3> { new Vector3(0, 0.18f, 0) };
+            var uvs = new List<Vector2> { new Vector2(0.5f, 0.5f) };
+            for (int s = 0; s <= segs; s++)
+            {
+                float a = s * Mathf.PI * 2f / segs;
+                verts.Add(new Vector3(Mathf.Cos(a) * radius, 0f, Mathf.Sin(a) * radius));
+                uvs.Add(new Vector2(0.5f + Mathf.Cos(a) * 0.1f, 0.5f + Mathf.Sin(a) * 0.1f));
+            }
+            var tris = new List<int>();
+            for (int s = 1; s <= segs; s++) tris.AddRange(new[] { 0, s + 1, s });
+            var mesh = new Mesh { name = "GrassCap" };
+            mesh.SetVertices(verts); mesh.SetUVs(0, uvs); mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals();
+            if (mesh.normals[0].y < 0)
+            {
+                for (int i = 0; i < tris.Count; i += 3) { int tmp = tris[i + 1]; tris[i + 1] = tris[i + 2]; tris[i + 2] = tmp; }
+                mesh.SetTriangles(tris, 0); mesh.RecalculateNormals();
+            }
+            var go = new GameObject("GrassCap");
+            go.transform.SetParent(parent, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            go.AddComponent<MeshRenderer>().sharedMaterial = mat;
         }
 
         // ---------- 장식: 무리 지어 자연스럽게 ----------
@@ -296,6 +373,14 @@ namespace DreamCraft.World
             go.transform.localPosition = pos;
             go.transform.localRotation = Quaternion.Euler(0, R() * 360f, 0);
         }
+    }
+
+    /// <summary>작은 섬이 위아래로 천천히 둥실둥실</summary>
+    public class Bob : MonoBehaviour
+    {
+        private Vector3 _base; private float _amp, _phase;
+        public void Init(float amp, float phase) { _base = transform.localPosition; _amp = amp; _phase = phase; }
+        private void Update() => transform.localPosition = _base + Vector3.up * Mathf.Sin(Time.time * 0.6f + _phase) * _amp;
     }
 
     /// <summary>섬 위를 떠다니는 반딧불 (몽환적인 밤 분위기)</summary>

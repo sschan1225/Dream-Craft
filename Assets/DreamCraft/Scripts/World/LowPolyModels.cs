@@ -94,6 +94,7 @@ namespace DreamCraft.World
             model.name = "Model";
             foreach (var c in model.GetComponentsInChildren<Collider>()) Object.Destroy(c);
             var renderers = model.GetComponentsInChildren<Renderer>();
+            Retint(renderers);
             if (renderers.Length > 0)
             {
                 var b = WorldBounds(renderers);
@@ -104,6 +105,36 @@ namespace DreamCraft.World
                 model.transform.position += new Vector3(basePos.x - b.center.x, basePos.y - b.min.y, basePos.z - b.center.z);
             }
             return root;
+        }
+
+        /// <summary>
+        /// Kenney 모델의 잎/풀/나무껍질 색을 밤 조명 아래에서도 따뜻한 초록/갈색으로 보이게 바꿔요.
+        /// (원래 색은 청록빛이라 보랏빛 조명을 받으면 파랗게 보여요)
+        /// </summary>
+        public static void Retint(Renderer[] renderers)
+        {
+            foreach (var r in renderers)
+            {
+                var mats = r.sharedMaterials;
+                bool changed = false;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    if (mats[i] == null) continue;
+                    var c = TintFor(mats[i].name);
+                    if (c.HasValue) { mats[i] = Mat(c.Value); changed = true; }
+                }
+                if (changed) r.sharedMaterials = mats;
+            }
+        }
+
+        private static Color? TintFor(string name)
+        {
+            if (name.StartsWith("leafsDark")) return new Color(0.22f, 0.46f, 0.32f);
+            if (name.StartsWith("leafsGreen") || name.StartsWith("leafs")) return new Color(0.36f, 0.62f, 0.35f);
+            if (name.StartsWith("grass")) return new Color(0.34f, 0.60f, 0.34f);
+            if (name.StartsWith("woodBarkDark")) return new Color(0.36f, 0.26f, 0.22f);
+            if (name.StartsWith("woodBark")) return new Color(0.50f, 0.36f, 0.27f);
+            return null;
         }
 
         private static Bounds WorldBounds(Renderer[] renderers)
