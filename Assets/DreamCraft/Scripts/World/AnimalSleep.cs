@@ -6,7 +6,33 @@ namespace DreamCraft.World
     /// 동물 잠자기 모션: 몸을 낮추고, 다리를 접고, 고개를 떨구고, 눈을 감고, 숨쉬면서 "Z"가 올라가요.
     /// 깨어 있을 때는 살짝 숨쉬듯 들썩여요.
     /// </summary>
-    public class AnimalSleep : MonoBehaviour
+    /// <summary>잠들 수 있는 동물 (코드 모델/리깅된 모델 공통)</summary>
+    public abstract class SleepableAnimal : MonoBehaviour
+    {
+        public abstract bool IsAsleep { get; }
+        public abstract void SleepInstant();
+        public abstract void WakeInstant();
+        public abstract void FallAsleep(float seconds);
+
+        /// <summary>머리 위로 둥실 떠오르는 "Z"</summary>
+        protected void SpawnZ(Vector3 localPos)
+        {
+            var go = new GameObject("Z");
+            go.transform.SetParent(transform, false);
+            go.transform.localPosition = localPos;
+            var tm = go.AddComponent<TextMesh>();
+            tm.text = "Z";
+            tm.font = UI.UIFactory.Font;
+            go.GetComponent<MeshRenderer>().sharedMaterial = tm.font.material;
+            tm.fontSize = 64;
+            tm.characterSize = 0.05f;
+            tm.anchor = TextAnchor.MiddleCenter;
+            tm.color = new Color(1f, 0.92f, 0.7f, 1f);
+            go.AddComponent<FloatingZ>();
+        }
+    }
+
+    public class AnimalSleep : SleepableAnimal
     {
         private Transform _body, _head;
         private Transform[] _eyes, _legs;
@@ -20,7 +46,7 @@ namespace DreamCraft.World
         private float _zTimer;
         private float _seed;
 
-        public bool IsAsleep => _target >= 1f;
+        public override bool IsAsleep => _target >= 1f;
 
         public void Setup(Transform body, Transform head, Transform[] eyes, Transform[] legs, float bodyDrop, float headDrop, float zzzHeight)
         {
@@ -34,11 +60,11 @@ namespace DreamCraft.World
             _seed = Random.value * 10f;
         }
 
-        public void SleepInstant() { _target = _sleep = 1f; }
-        public void WakeInstant() { _target = _sleep = 0f; }
+        public override void SleepInstant() { _target = _sleep = 1f; }
+        public override void WakeInstant() { _target = _sleep = 0f; }
 
         /// <summary>seconds 동안 천천히 잠들기</summary>
-        public void FallAsleep(float seconds)
+        public override void FallAsleep(float seconds)
         {
             _target = 1f;
             _speed = 1f / Mathf.Max(0.1f, seconds);
@@ -73,24 +99,8 @@ namespace DreamCraft.World
             if (_sleep >= 0.98f)
             {
                 _zTimer -= Time.deltaTime;
-                if (_zTimer <= 0f) { _zTimer = 1.4f; SpawnZ(); }
+                if (_zTimer <= 0f) { _zTimer = 1.4f; SpawnZ(new Vector3(0.15f, _zzzHeight, 0.2f)); }
             }
-        }
-
-        private void SpawnZ()
-        {
-            var go = new GameObject("Z");
-            go.transform.SetParent(transform, false);
-            go.transform.localPosition = new Vector3(0.15f, _zzzHeight, 0.2f);
-            var tm = go.AddComponent<TextMesh>();
-            tm.text = "Z";
-            tm.font = UI.UIFactory.Font;
-            go.GetComponent<MeshRenderer>().sharedMaterial = tm.font.material;
-            tm.fontSize = 64;
-            tm.characterSize = 0.05f;
-            tm.anchor = TextAnchor.MiddleCenter;
-            tm.color = new Color(1f, 0.92f, 0.7f, 1f);
-            go.AddComponent<FloatingZ>();
         }
     }
 

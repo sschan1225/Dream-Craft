@@ -82,7 +82,7 @@ namespace DreamCraft.World
             go.transform.localPosition = new Vector3(p.x, _island.HeightAt(p.x, p.z), p.z);
             go.transform.localEulerAngles = new Vector3(0, p.rotY, 0);
             go.AddComponent<PlacedItemTag>().Placement = p;
-            var animal = go.GetComponent<AnimalSleep>();
+            var animal = go.GetComponent<SleepableAnimal>();
             if (animal != null) { if (_night) animal.SleepInstant(); else animal.WakeInstant(); }
             _spawned.Add(go);
         }
@@ -96,7 +96,7 @@ namespace DreamCraft.World
             Controls.AutoOrbit = locked;
             foreach (var go in _spawned)
             {
-                var a = go != null ? go.GetComponent<AnimalSleep>() : null;
+                var a = go != null ? go.GetComponent<SleepableAnimal>() : null;
                 if (a == null) continue;
                 if (locked) a.SleepInstant(); else a.WakeInstant();
             }
@@ -111,21 +111,21 @@ namespace DreamCraft.World
             StopCinematic();
             // 동물 중 무작위로 한 마리 (없으면 무작위 물건)
             var animals = new List<GameObject>();
-            foreach (var go in _spawned) if (go != null && go.GetComponent<AnimalSleep>() != null) animals.Add(go);
+            foreach (var go in _spawned) if (go != null && go.GetComponent<SleepableAnimal>() != null) animals.Add(go);
             GameObject target = null;
             if (animals.Count > 0) target = animals[Random.Range(0, animals.Count)];
             else if (_spawned.Count > 0) target = _spawned[Random.Range(0, _spawned.Count)];
 
             var pos = target != null ? target.transform.localPosition : Vector3.zero;
             float facing = target != null ? target.transform.localEulerAngles.y : 0f;
-            var animal = target != null ? target.GetComponent<AnimalSleep>() : null;
+            var animal = target != null ? target.GetComponent<SleepableAnimal>() : null;
             if (animal != null) animal.WakeInstant(); // 잠깐 깨어 있다가 마지막에 잠들기
 
             Controls.PlayTour(pos, facing, duration, onEnd);
             if (animal != null) _cinematic = StartCoroutine(SleepLater(animal, duration * 0.72f, duration * 0.25f));
         }
 
-        private System.Collections.IEnumerator SleepLater(AnimalSleep animal, float delay, float fallSeconds)
+        private System.Collections.IEnumerator SleepLater(SleepableAnimal animal, float delay, float fallSeconds)
         {
             yield return new WaitForSeconds(delay);
             if (animal != null) animal.FallAsleep(fallSeconds);
@@ -139,7 +139,7 @@ namespace DreamCraft.World
             if (_night)
                 foreach (var go in _spawned)
                 {
-                    var a = go != null ? go.GetComponent<AnimalSleep>() : null;
+                    var a = go != null ? go.GetComponent<SleepableAnimal>() : null;
                     if (a != null && !a.IsAsleep) a.FallAsleep(1.5f);
                 }
         }

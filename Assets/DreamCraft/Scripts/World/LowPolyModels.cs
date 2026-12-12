@@ -124,8 +124,65 @@ namespace DreamCraft.World
         }
 
         /// <param name="variant">같은 아이템도 모양이 조금씩 다르게 (모델이 여러 개일 때)</param>
+        /// <summary>동물 아이템 → Resources/Animals 안의 리깅된 모델 이름</summary>
+        private static string RiggedAnimalPrefab(string itemId)
+        {
+            switch (itemId)
+            {
+                case "tiger": return "Animals/Tiger_001";
+                default: return null; // 판다는 아직 무료 모델이 없어서 코드 모델
+            }
+        }
+
+        private static GameObject TryBuildRiggedAnimal(string itemId)
+        {
+            var path = RiggedAnimalPrefab(itemId);
+            if (path == null) return null;
+            var prefab = Resources.Load<GameObject>(path);
+            if (prefab == null) return null;
+
+            var root = new GameObject(itemId);
+            var pose = new GameObject("Pose").transform;
+            pose.SetParent(root.transform, false);
+
+            // 비활성 상태에서 만들어서 팩에 들어 있는 조작 스크립트(키보드 이동 등)가 실행되기 전에 제거
+            var holder = new GameObject("Holder");
+            holder.SetActive(false);
+            var model = Object.Instantiate(prefab, holder.transform, false);
+            // 뒤에 붙은 것부터 지워야 RequireComponent 의존 순서 문제가 없어요 (MovePlayerInput → CreatureMover)
+            var scripts = model.GetComponents<MonoBehaviour>();
+            for (int i = scripts.Length - 1; i >= 0; i--) Object.DestroyImmediate(scripts[i]);
+            foreach (var cc in model.GetComponents<CharacterController>()) Object.DestroyImmediate(cc);
+            foreach (var c in model.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
+            var animator = model.GetComponent<Animator>();
+            if (animator != null) animator.applyRootMotion = false;
+
+            // 크기 맞추기: 목표 높이 1.1
+            const float targetHeight = 1.1f;
+            model.transform.SetParent(pose, false);
+            Object.Destroy(holder);
+            var renderers = model.GetComponentsInChildren<Renderer>();
+            if (renderers.Length > 0)
+            {
+                var b = renderers[0].bounds;
+                foreach (var r in renderers) b.Encapsulate(r.bounds);
+                if (b.size.y > 0.001f) model.transform.localScale *= targetHeight / b.size.y;
+                b = renderers[0].bounds;
+                foreach (var r in renderers) b.Encapsulate(r.bounds);
+                model.transform.position += new Vector3(-b.center.x, -b.min.y, -b.center.z);
+            }
+
+            var sleep = root.AddComponent<RiggedAnimalSleep>();
+            sleep.Setup(pose, animator, targetHeight);
+            AddBoundsCollider(root);
+            return root;
+        }
+
         public static GameObject Build(string itemId, int variant = 0)
         {
+            var rigged = TryBuildRiggedAnimal(itemId);
+            if (rigged != null) return rigged;
+
             if (itemId != "panda" && itemId != "tiger")
             {
                 var fromAsset = TryBuildFromAsset(itemId, variant);
