@@ -58,7 +58,7 @@ namespace DreamCraft.UI
             header.sizeDelta = new Vector2(-120, 200); header.anchoredPosition = new Vector2(0, -50);
             var eb = F.Label(header, F.Spaced(Eyebrow), 24, F.Gold, TextAnchor.MiddleLeft, W.Semi);
             F.Anchor(eb.rectTransform, new Vector2(0, 1), new Vector2(600, 40), new Vector2(0, -20));
-            var title = F.Label(header, Title, 72, F.TextPrimary, TextAnchor.MiddleLeft, W.Bold);
+            var title = F.Label(header, Title, 64, F.TextPrimary, TextAnchor.MiddleLeft, W.Bold);
             F.Anchor(title.rectTransform, new Vector2(0, 1), new Vector2(700, 100), new Vector2(0, -64));
             var close = IconButton(header, "ui_close", Close);
             ((RectTransform)close.transform).anchorMin = ((RectTransform)close.transform).anchorMax = new Vector2(1, 1);
@@ -67,8 +67,10 @@ namespace DreamCraft.UI
             BuildHeaderExtra(header);
 
             var body = F.Rect(_panel, "Body");
-            F.Stretch(body, 0, 0, 260, 0);
-            Content = F.ScrollView(body, 60, 10, 120);
+            F.Stretch(body, 0, 0, 250, 0);
+            Content = F.ScrollView(body, 60, 24, 120);
+            var mask = Content.GetComponentInParent<RectMask2D>();
+            if (mask != null) mask.softness = new Vector2Int(0, 36); // 스크롤 때 위쪽이 칼같이 잘리지 않게
             BuildContent();
         }
 
@@ -123,19 +125,19 @@ namespace DreamCraft.UI
         // ----- 공통 조각 -----
         protected static RectTransform Card(Transform parent, float height)
         {
-            var card = F.MakeRounded(F.Panel(parent, "Card", F.Glass), 44f);
-            F.AddOutline(card, 44f);
+            var card = F.MakeRounded(F.Panel(parent, "Card", F.Glass), 36f);
+            F.AddOutline(card, 36f);
             if (height > 0) F.Size(card, height);
             return card.rectTransform;
         }
 
+        /// <summary>구역 제목: 카드 위의 작은 회색 글씨 (iOS 설정처럼 조용하게)</summary>
         protected static void Section(Transform parent, string eng, string title)
         {
-            F.Size(F.Rect(parent, "Gap"), 10);
-            var row = F.HRow(parent, 56, 0, false);
-            F.Size(F.Label(row.transform, title, 36, F.TextPrimary, TextAnchor.MiddleLeft, W.Bold), -1, 500);
-            F.Spacer(row.transform);
-            F.Size(F.Label(row.transform, F.Spaced(eng), 22, F.TextMuted, TextAnchor.MiddleRight, W.Semi), -1, 300);
+            F.Size(F.Rect(parent, "Gap"), 8);
+            var t = F.Label(parent, title, 26, F.TextMuted, TextAnchor.LowerLeft, W.Semi);
+            F.Size(t, 44);
+            t.rectTransform.offsetMin = new Vector2(20, t.rectTransform.offsetMin.y);
         }
     }
 
@@ -285,7 +287,7 @@ namespace DreamCraft.UI
         {
             var card = Card(Content, -1);
             var v = card.gameObject.AddComponent<VerticalLayoutGroup>();
-            v.padding = new RectOffset(44, 40, 14, 14);
+            v.padding = new RectOffset(36, 32, 4, 4);
             v.childControlWidth = v.childControlHeight = true;
             v.childForceExpandWidth = true; v.childForceExpandHeight = false;
             card.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
@@ -302,7 +304,7 @@ namespace DreamCraft.UI
         private RectTransform Row(Transform parent, string title, string desc)
         {
             var row = F.Rect(parent, "Row:" + title);
-            F.Size(row, 140);
+            F.Size(row, string.IsNullOrEmpty(desc) ? 96 : 116);
             var h = row.gameObject.AddComponent<HorizontalLayoutGroup>();
             h.childAlignment = TextAnchor.MiddleLeft; h.spacing = 20;
             h.childControlWidth = h.childControlHeight = true;
@@ -310,36 +312,39 @@ namespace DreamCraft.UI
             var texts = F.Rect(row, "Texts");
             F.Size(texts, -1, -1, 1);
             F.VList(texts, 2).childAlignment = TextAnchor.MiddleLeft;
-            F.Size(F.Label(texts, title, 36, F.TextPrimary, TextAnchor.MiddleLeft, W.Semi), 50);
-            if (!string.IsNullOrEmpty(desc)) F.Size(F.Label(texts, desc, 26, F.TextMuted), 38);
+            F.Size(F.Label(texts, title, 31, F.TextPrimary, TextAnchor.MiddleLeft, W.Regular), 42);
+            if (!string.IsNullOrEmpty(desc)) F.Size(F.Label(texts, desc, 23, F.TextMuted), 32);
             return row;
         }
 
         private void ToggleRow(Transform parent, string title, string desc, bool on, Action<bool> set)
         {
             var row = Row(parent, title, desc);
-            AppUI.Switch(row, on, () => { set(!on); Changed(); });
+            AppUI.Switch(row, on, () => { set(!on); Changed(); }, 54f);
         }
 
         private void VolumeRow(Transform parent)
         {
             var row = Row(parent, "음량", null);
             var holder = F.Rect(row, "Slider");
-            F.Size(holder, 60, 440);
+            F.Size(holder, 44, 360);
             var slider = holder.gameObject.AddComponent<Slider>();
-            var track = F.MakeRounded(F.Panel(holder, "Track", new Color(1, 1, 1, 0.14f)), 8f);
-            F.Anchor(track.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(440, 12), Vector2.zero);
+            var track = F.MakeRounded(F.Panel(holder, "Track", new Color(1, 1, 1, 0.14f)), 3f);
             track.rectTransform.anchorMin = new Vector2(0, 0.5f); track.rectTransform.anchorMax = new Vector2(1, 0.5f);
-            track.rectTransform.sizeDelta = new Vector2(0, 12); track.rectTransform.anchoredPosition = Vector2.zero;
+            track.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            track.rectTransform.sizeDelta = new Vector2(0, 6); track.rectTransform.anchoredPosition = Vector2.zero;
             var fillArea = F.Rect(holder, "FillArea");
             fillArea.anchorMin = new Vector2(0, 0.5f); fillArea.anchorMax = new Vector2(1, 0.5f);
-            fillArea.sizeDelta = new Vector2(0, 12); fillArea.anchoredPosition = Vector2.zero;
-            var fill = F.MakeRounded(F.Panel(fillArea, "Fill", F.Lavender), 8f);
+            fillArea.pivot = new Vector2(0.5f, 0.5f);
+            fillArea.sizeDelta = new Vector2(0, 6); fillArea.anchoredPosition = Vector2.zero;
+            var fill = F.MakeRounded(F.Panel(fillArea, "Fill", F.Lavender), 3f);
             fill.rectTransform.sizeDelta = Vector2.zero;
             var handleArea = F.Rect(holder, "HandleArea");
-            F.Stretch(handleArea, 28, 28, 0, 0);
-            var handle = F.Circle(handleArea, "Handle", Color.white, 56);
-            handle.rectTransform.sizeDelta = new Vector2(56, 56);
+            F.Stretch(handleArea, 18, 18, 0, 0);
+            var handle = F.Circle(handleArea, "Handle", Color.white, 36);
+            handle.raycastTarget = true;
+            // Slider가 손잡이를 위아래로 꽉 채우므로 높이는 0으로 두고 폭만 지정 → 홀더 높이(44)보다 작은 동그라미가 되게 위아래를 줄임
+            handle.rectTransform.sizeDelta = new Vector2(36, -8);
             slider.fillRect = fill.rectTransform;
             slider.handleRect = handle.rectTransform;
             slider.targetGraphic = handle;
@@ -355,10 +360,10 @@ namespace DreamCraft.UI
         private void LanguageRow(Transform parent)
         {
             var row = Row(parent, "언어", "영어는 곧 지원할 예정이에요");
-            var seg = F.MakeRounded(F.Panel(row, "Seg", new Color(1, 1, 1, 0.08f)), 34f);
-            F.Size(seg, 84, 380);
+            var seg = F.MakeRounded(F.Panel(row, "Seg", new Color(1, 1, 1, 0.07f)), 22f);
+            F.Size(seg, 60, 280);
             var h = seg.gameObject.AddComponent<HorizontalLayoutGroup>();
-            h.padding = new RectOffset(6, 6, 6, 6); h.spacing = 6;
+            h.padding = new RectOffset(4, 4, 4, 4); h.spacing = 4;
             h.childControlWidth = h.childControlHeight = h.childForceExpandWidth = h.childForceExpandHeight = true;
             foreach (var (code, label) in new[] { ("ko", "한국어"), ("en", "English") })
             {
@@ -367,15 +372,16 @@ namespace DreamCraft.UI
                 {
                     if (code == "en") { App.ShowToast("영어는 준비 중이에요"); return; }
                     S.language = code; Changed();
-                }, on ? F.ButtonStyle.Primary : F.ButtonStyle.Ghost, 28, 28f);
-                if (code == "en") b.GetComponentInChildren<Text>().color = F.TextMuted;
+                }, on ? F.ButtonStyle.Glass : F.ButtonStyle.Ghost, 24, 18f);
+                if (on) b.image.color = new Color(1, 1, 1, 0.16f);
+                b.GetComponentInChildren<Text>().color = on ? F.TextPrimary : F.TextMuted;
             }
         }
 
         private void InfoRow(Transform parent, string title, string value)
         {
             var row = Row(parent, title, null);
-            var t = F.Label(row, value, 28, F.TextMuted, TextAnchor.MiddleRight);
+            var t = F.Label(row, value, 25, F.TextMuted, TextAnchor.MiddleRight);
             F.Size(t, 50, 460);
         }
 

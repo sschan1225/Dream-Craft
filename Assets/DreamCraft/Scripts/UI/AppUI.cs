@@ -781,13 +781,15 @@ namespace DreamCraft.UI
             Switch(card.transform, d.scheduleEnabled, () => _app.SetScheduleEnabled(!d.scheduleEnabled));
         }
 
-        internal static void Switch(Transform parent, bool on, UnityEngine.Events.UnityAction onClick)
+        /// <param name="height">스위치 높이 (폭은 높이의 1.65배)</param>
+        internal static void Switch(Transform parent, bool on, UnityEngine.Events.UnityAction onClick, float height = 84f)
         {
-            var track = F.MakeRounded(F.Panel(parent, "Switch", on ? F.Lavender : new Color(1, 1, 1, 0.14f)), 44f);
-            F.Size(track, 84, 148);
+            float w = Mathf.Round(height * 1.65f), pad = Mathf.Max(4f, height * 0.08f), k = height - pad * 2f;
+            var track = F.MakeRounded(F.Panel(parent, "Switch", on ? F.Lavender : new Color(1, 1, 1, 0.14f)), height / 2f);
+            F.Size(track, height, w);
             track.gameObject.AddComponent<Button>().onClick.AddListener(onClick);
-            var knob = F.Circle(track.transform, "Knob", Color.white, 68);
-            F.Anchor(knob.rectTransform, new Vector2(on ? 1f : 0f, 0.5f), new Vector2(68, 68), new Vector2(on ? -8 : 8, 0));
+            var knob = F.Circle(track.transform, "Knob", Color.white, k);
+            F.Anchor(knob.rectTransform, new Vector2(on ? 1f : 0f, 0.5f), new Vector2(k, k), new Vector2(on ? -pad : pad, 0));
             knob.rectTransform.pivot = new Vector2(on ? 1f : 0f, 0.5f);
         }
 
