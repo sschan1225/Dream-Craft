@@ -112,8 +112,14 @@ namespace DreamCraft.World
                 return;
             }
 
+            // 마우스 휠 / 맥북 트랙패드 두 손가락 위아래 스크롤
             float scroll = Input.mouseScrollDelta.y;
             if (Mathf.Abs(scroll) > 0.01f) _distance = Mathf.Clamp(_distance - scroll * 1.5f, 6f, 45f);
+            // 키보드: + / - (에디터 테스트용, 누르고 있으면 계속)
+            float key = 0f;
+            if (Input.GetKey(KeyCode.Equals) || Input.GetKey(KeyCode.Plus) || Input.GetKey(KeyCode.KeypadPlus)) key -= 1f;
+            if (Input.GetKey(KeyCode.Minus) || Input.GetKey(KeyCode.KeypadMinus)) key += 1f;
+            if (key != 0f) _distance = Mathf.Clamp(_distance + key * 18f * Time.deltaTime, 6f, 45f);
 
             if (Input.GetMouseButtonDown(0))
             {

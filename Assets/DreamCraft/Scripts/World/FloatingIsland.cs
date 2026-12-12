@@ -170,22 +170,6 @@ namespace DreamCraft.World
             float[] sizes = { 3.4f, 3.0f, 2.4f, 2.6f, 2.2f };
             for (int i = 0; i < spikes.Length; i++)
                 RockBody("Spike" + i, transform, spikes[i], sizes[i], sizes[i] * 2.6f, 17.3f * (i + 1), cliff, false, null);
-
-            // 주변에 떠 있는 작은 섬들 (하늘에 떠다니는 느낌)
-            var grassMat = TexturedMat(GrassTexture());
-            // 카메라가 도는 길(반지름 약 26)보다 멀리 둬서 화면 앞을 가리지 않게
-            var minis = new[] { new Vector3(-36f, -2f, 22f), new Vector3(30f, -7f, 30f) };
-            float[] miniR = { 3.2f, 2.6f };
-            for (int i = 0; i < minis.Length; i++)
-            {
-                var mini = new GameObject("MiniIsland" + i).transform;
-                mini.SetParent(transform, false);
-                mini.localPosition = minis[i];
-                float r = miniR[i];
-                RockBody("Body", mini, Vector3.zero, r, r * 3.2f, 41f + i * 13f, cliff, true, null);
-                GrassCap(mini, r, grassMat);
-                mini.gameObject.AddComponent<Bob>().Init(0.25f + i * 0.08f, i * 1.7f);
-            }
         }
 
         /// <summary>
@@ -317,6 +301,17 @@ namespace DreamCraft.World
                 Decor(root, set[rng.Next(set.Length)], OnGround(p.x, p.y), h, R);
             }
 
+            // 돌은 땅에 반쯤 박히게 (기울기도 살짝) → 떠 보이지 않게
+            void Embed(GameObject[] set, Vector2 p, float h, float sink)
+            {
+                if (set.Length == 0) return;
+                var go = LowPolyModels.InstantiateFitted(set[rng.Next(set.Length)], root, h);
+                float low = Mathf.Min(Mathf.Min(HeightAt(p.x + 0.4f, p.y), HeightAt(p.x - 0.4f, p.y)),
+                                      Mathf.Min(HeightAt(p.x, p.y + 0.4f), HeightAt(p.x, p.y - 0.4f)));
+                go.transform.localPosition = new Vector3(p.x, Mathf.Min(low, HeightAt(p.x, p.y)) - h * sink, p.y);
+                go.transform.localRotation = Quaternion.Euler((R() - 0.5f) * 16f, R() * 360f, (R() - 0.5f) * 16f);
+            }
+
             // 1) 빽빽한 숲: 가운데(꾸미기 공간)를 빼고, 바깥으로 갈수록 촘촘하게
             var bushes = LowPolyModels.LoadModels("Decor/shrub");
             // 숲 무리(작은 숲) 몇 개 + 드문드문 홀로 선 나무. 무리 사이엔 빈 풀밭을 남겨요.
@@ -352,7 +347,7 @@ namespace DreamCraft.World
                 if (R() < 0.45f) Put(bushes, t + new Vector2(Gauss(), Gauss()) * 1.1f, 0.4f + R() * 0.4f);
             for (int i = 0; i < 8; i++) Put(bushes, RandomIn(clearing - 1f, Radius - 0.6f), 0.4f + R() * 0.35f);
             // 2) 큰 돌 몇 개
-            for (int i = 0; i < 5; i++) Put(stones, RandomIn(Radius - 3f, Radius - 1.2f), 0.9f + R() * 0.8f);
+            for (int i = 0; i < 5; i++) Embed(stones, RandomIn(Radius - 3f, Radius - 1.2f), 0.9f + R() * 0.8f, 0.35f);
 
             // 3) 풀 무리
             for (int g = 0; g < 16; g++)
@@ -375,7 +370,7 @@ namespace DreamCraft.World
                 }
             }
             // 5) 조약돌
-            for (int i = 0; i < 16; i++) Put(pebbles, RandomIn(1f, Radius - 0.6f), 0.08f + R() * 0.1f);
+            for (int i = 0; i < 16; i++) Embed(pebbles, RandomIn(1f, Radius - 0.6f), 0.1f + R() * 0.1f, 0.4f);
 
             // 작은 장식이 많아서 하나로 묶어 그리기 (폰 성능용)
             StaticBatchingUtility.Combine(root.gameObject);
