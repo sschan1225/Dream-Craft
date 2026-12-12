@@ -4,38 +4,42 @@ using UnityEngine.UI;
 
 namespace DreamCraft.UI
 {
-    /// <summary>코드로 UI를 만드는 도우미 (씬/프리팹 없이도 동작하게).</summary>
+    public enum Weight { Light, Regular, Semi, Bold, Logo }
+
+    /// <summary>
+    /// 코드로 UI를 만드는 도우미 + 디자인 규칙(색, 폰트, 모서리, 유리 카드).
+    /// 디자인: 라벤더빛 깊은 밤하늘 배경 위에 반투명 "유리" 카드. 본문은 프리텐다드, 로고만 주아체.
+    /// 색 역할: 라벤더(메인 6) · 밤하늘 남색(서브 3) · 달빛 금색(포인트 1)
+    /// </summary>
     public static class UIFactory
     {
-        // ===== 색 팔레트 "꿈결" (메인 6 : 서브 3 : 포인트 1) =====
-        // 메인(60%)  라벤더   : 배경, 카드, 기본 버튼
-        // 서브(30%)  밤하늘 남색 : 글자, 탭 바, 잠금 화면
-        // 포인트(10%) 달빛 금색 : 보상 버튼, 선택 표시, 강조
-        public static readonly Color MainColor = Hex("9B8AF4");     // 라벤더
-        public static readonly Color MainLight = Hex("E6DFFF");     // 연한 라벤더 (보조 버튼, 칸)
-        public static readonly Color MainPale = Hex("F7F4FF");      // 아주 연한 라벤더 (카드)
-        public static readonly Color BgTop = Hex("DCD3FF");         // 배경 그라데이션 위
-        public static readonly Color BgBottom = Hex("F6E6F7");      // 배경 그라데이션 아래 (분홍빛 라벤더)
-        public static readonly Color SubColor = Hex("35316B");      // 밤하늘 남색
-        public static readonly Color SubSoft = Hex("8079B5");       // 흐린 남색 (설명 글자)
-        public static readonly Color PointColor = Hex("FFCB6B");    // 달빛 금색
-        public static readonly Color NightTop = Hex("16143A");
+        // ===== 색 =====
+        public static readonly Color BgTop = Hex("5B4FA8");          // 라벤더빛 하늘 (위쪽 빛)
+        public static readonly Color BgMid = Hex("2E2862");
+        public static readonly Color BgBottom = Hex("17153A");       // 밤하늘 남색
+        public static readonly Color Lavender = Hex("9B8AF4");       // 메인 버튼/강조
+        public static readonly Color LavenderSoft = Hex("B9AEF7");
+        public static readonly Color LavenderPale = Hex("C9BEFF");
+        public static readonly Color Navy = Hex("1B1840");          // 탭 바, 대화창
+        public static readonly Color Gold = Hex("FFCB6B");           // 달빛 금색
+        public static readonly Color GoldDeep = Hex("E9A93E");
+        public static readonly Color Rose = Hex("EE8AA0");
+        public static readonly Color TextPrimary = Hex("EEEAFB");
+        public static readonly Color TextSecondary = Hex("A69DD6");
+        public static readonly Color TextMuted = Hex("8C84BE");
+        public static readonly Color TextOnGold = Hex("2A2350");
+        public static readonly Color Glass = new Color(1f, 1f, 1f, 0.06f);      // 유리 카드 채움
+        public static readonly Color GlassStrong = new Color(1f, 1f, 1f, 0.10f);
+        public static readonly Color GlassBorder = new Color(1f, 1f, 1f, 0.09f);
+        public static readonly Color NightTop = Hex("0E0C24");
         public static readonly Color NightBottom = Hex("4A3780");
 
-        // 예전 이름 (다른 파일 호환용)
-        public static readonly Color Bg = new Color(0, 0, 0, 0);
-        public static readonly Color Card = MainPale;
-        public static readonly Color Primary = MainColor;
-        public static readonly Color Accent = PointColor;
-        public static readonly Color Soft = MainLight;
-        public static readonly Color Danger = Hex("EE8AA0");        // 부드러운 장미색 (포기 등)
-        public static readonly Color Muted = Hex("DDD8EE");
-        public static readonly Color TextDark = SubColor;
-        public static readonly Color TextSub = SubSoft;
-        public static readonly Color Night = NightTop;
+        // 3D 아이템/동물 쪽에서 쓰는 이름 (호환)
+        public static readonly Color MainLight = LavenderPale;
+        public static readonly Color SubSoft = TextMuted;
 
-        public const float CardRadius = 44f;
-        public const float ButtonRadius = 40f;
+        public const float CardRadius = 50f;
+        public const float PillRadius = 999f;
 
         public static Color Hex(string hex)
         {
@@ -43,42 +47,86 @@ namespace DreamCraft.UI
             return c;
         }
 
-        private static Font _font;
-        /// <summary>동글동글한 한글 폰트 "주아체"(Jua, OFL 라이선스: 상업적 사용 무료)</summary>
-        public static Font Font
+        public static Color WithAlpha(Color c, float a) { c.a = a; return c; }
+
+        // ===== 폰트 =====
+        private static Font _light, _regular, _semi, _bold, _logo;
+
+        private static Font LoadFont(ref Font cache, string name)
         {
-            get
+            if (cache == null) cache = Resources.Load<Font>("Fonts/" + name);
+            if (cache == null) cache = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            return cache;
+        }
+
+        /// <summary>기본 본문 폰트 (프리텐다드 Regular, SIL OFL)</summary>
+        public static Font Font => LoadFont(ref _regular, "Pretendard-Regular");
+
+        public static Font FontFor(Weight w)
+        {
+            switch (w)
             {
-                if (_font == null) _font = Resources.Load<Font>("Fonts/Jua-Regular");
-                if (_font == null) _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-                return _font;
+                case Weight.Light: return LoadFont(ref _light, "Pretendard-Light");
+                case Weight.Semi: return LoadFont(ref _semi, "Pretendard-SemiBold");
+                case Weight.Bold: return LoadFont(ref _bold, "Pretendard-Bold");
+                case Weight.Logo: return LoadFont(ref _logo, "Jua-Regular");
+                default: return Font;
             }
         }
 
-        // ===== 둥근 모서리 / 그라데이션 이미지 (코드로 생성) =====
+        // ===== 코드로 만드는 이미지 (둥근 사각형, 테두리, 원, 고리, 배경) =====
         private const int RoundTex = 128, RoundBorder = 60;
-        private static Sprite _round, _circle;
+        private static Sprite _round, _outline, _circle, _ring;
+        private static Texture2D _bg, _vignette;
 
-        /// <summary>9-slice 둥근 사각형 스프라이트 (반지름 60px 기준)</summary>
+        private static Texture2D NewTex(int w, int h)
+            => new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+
+        /// <summary>둥근 사각형까지의 거리 (안쪽이 음수)</summary>
+        private static float RoundDist(float x, float y, float size, float r)
+        {
+            float cx = Mathf.Clamp(x, r, size - r), cy = Mathf.Clamp(y, r, size - r);
+            float d = Vector2.Distance(new Vector2(x, y), new Vector2(cx, cy));
+            bool inCore = x > r && x < size - r || y > r && y < size - r;
+            if (inCore && d == 0f) return -Mathf.Min(Mathf.Min(x, size - x), Mathf.Min(y, size - y));
+            return d - r;
+        }
+
         public static Sprite RoundedSprite
         {
             get
             {
                 if (_round != null) return _round;
-                var tex = new Texture2D(RoundTex, RoundTex, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
-                float r = RoundBorder;
+                var tex = NewTex(RoundTex, RoundTex);
                 for (int y = 0; y < RoundTex; y++)
                 for (int x = 0; x < RoundTex; x++)
-                {
-                    float cx = Mathf.Clamp(x + 0.5f, r, RoundTex - r);
-                    float cy = Mathf.Clamp(y + 0.5f, r, RoundTex - r);
-                    float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(cx, cy));
-                    tex.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01(r - d + 0.5f)));
-                }
+                    tex.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01(0.5f - RoundDist(x + 0.5f, y + 0.5f, RoundTex, RoundBorder))));
                 tex.Apply();
                 _round = Sprite.Create(tex, new Rect(0, 0, RoundTex, RoundTex), new Vector2(0.5f, 0.5f), 100f, 0,
                     SpriteMeshType.FullRect, new Vector4(RoundBorder, RoundBorder, RoundBorder, RoundBorder));
                 return _round;
+            }
+        }
+
+        /// <summary>둥근 사각형 "테두리만" (유리 카드의 얇은 빛 테두리)</summary>
+        public static Sprite OutlineSprite
+        {
+            get
+            {
+                if (_outline != null) return _outline;
+                var tex = NewTex(RoundTex, RoundTex);
+                const float w = 2.2f;
+                for (int y = 0; y < RoundTex; y++)
+                for (int x = 0; x < RoundTex; x++)
+                {
+                    float d = RoundDist(x + 0.5f, y + 0.5f, RoundTex, RoundBorder);
+                    float a = Mathf.Clamp01(0.5f - d) * Mathf.Clamp01(d + w + 0.5f);
+                    tex.SetPixel(x, y, new Color(1, 1, 1, a));
+                }
+                tex.Apply();
+                _outline = Sprite.Create(tex, new Rect(0, 0, RoundTex, RoundTex), new Vector2(0.5f, 0.5f), 100f, 0,
+                    SpriteMeshType.FullRect, new Vector4(RoundBorder, RoundBorder, RoundBorder, RoundBorder));
+                return _outline;
             }
         }
 
@@ -87,8 +135,8 @@ namespace DreamCraft.UI
             get
             {
                 if (_circle != null) return _circle;
-                const int n = 64;
-                var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+                const int n = 128;
+                var tex = NewTex(n, n);
                 for (int y = 0; y < n; y++)
                 for (int x = 0; x < n; x++)
                 {
@@ -101,42 +149,51 @@ namespace DreamCraft.UI
             }
         }
 
-        /// <summary>이미지를 둥근 모서리로 (radius: 화면 단위)</summary>
-        public static Image MakeRounded(Image img, float radius)
+        /// <summary>도넛 모양 고리 (수면 시간 원형 그래프)</summary>
+        public static Sprite RingSprite
         {
-            img.sprite = RoundedSprite;
-            img.type = Image.Type.Sliced;
-            img.pixelsPerUnitMultiplier = RoundBorder / Mathf.Max(1f, radius);
-            return img;
+            get
+            {
+                if (_ring != null) return _ring;
+                const int n = 512;
+                const float outer = n / 2f, thickness = 22f;
+                var tex = NewTex(n, n);
+                for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(n / 2f, n / 2f));
+                    float a = Mathf.Clamp01(outer - d) * Mathf.Clamp01(d - (outer - thickness));
+                    tex.SetPixel(x, y, new Color(1, 1, 1, a));
+                }
+                tex.Apply();
+                _ring = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f);
+                return _ring;
+            }
         }
 
-        /// <summary>세로 그라데이션 배경</summary>
-        public static RawImage Gradient(Transform parent, string name, Color top, Color bottom)
+        /// <summary>위쪽 가운데에서 라벤더 빛이 퍼지는 밤하늘 배경</summary>
+        public static Texture2D BackgroundTexture
         {
-            var rt = Rect(parent, name);
-            Stretch(rt);
-            var tex = new Texture2D(1, 64, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
-            for (int y = 0; y < 64; y++) tex.SetPixel(0, y, Color.Lerp(bottom, top, y / 63f));
-            tex.Apply();
-            var raw = rt.gameObject.AddComponent<RawImage>();
-            raw.texture = tex;
-            raw.raycastTarget = false;
-            return raw;
+            get
+            {
+                if (_bg != null) return _bg;
+                const int w = 64, h = 128;
+                _bg = NewTex(w, h);
+                for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    float u = (x + 0.5f) / w - 0.5f, v = 1f - (y + 0.5f) / h; // v: 위=0
+                    float r = Mathf.Sqrt(u * u / (0.6f * 0.6f) + v * v / (0.3f * 0.3f)); // 타원형 빛
+                    Color c = r < 0.45f ? Color.Lerp(BgTop, BgMid, r / 0.45f) : Color.Lerp(BgMid, BgBottom, Mathf.Clamp01((r - 0.45f) / 0.55f));
+                    c.a = 1f;
+                    _bg.SetPixel(x, y, c);
+                }
+                _bg.Apply();
+                return _bg;
+            }
         }
 
-        /// <summary>배경 밝기에 맞춰 글자색 자동 선택</summary>
-        public static Color TextOn(Color bg)
-        {
-            float lum = 0.299f * bg.r + 0.587f * bg.g + 0.114f * bg.b;
-            return lum > 0.68f ? SubColor : Color.white;
-        }
-
-        public static void AddSoftShadow(Graphic g)
-        {
-            var sh = g.gameObject.AddComponent<Shadow>();
-            sh.effectColor = new Color(SubColor.r, SubColor.g, SubColor.b, 0.12f);
-            sh.effectDistance = new Vector2(0, -6);
-        }
+        // ===== 기본 조립 =====
 
         public static Canvas CreateCanvas(Transform parent, string name, int sortOrder)
         {
@@ -167,6 +224,15 @@ namespace DreamCraft.UI
             return rt;
         }
 
+        public static RectTransform Anchor(RectTransform rt, Vector2 anchor, Vector2 size, Vector2 pos)
+        {
+            rt.anchorMin = rt.anchorMax = anchor;
+            rt.pivot = anchor;
+            rt.sizeDelta = size;
+            rt.anchoredPosition = pos;
+            return rt;
+        }
+
         public static Image Panel(Transform parent, string name, Color color)
         {
             var rt = Rect(parent, name);
@@ -175,44 +241,98 @@ namespace DreamCraft.UI
             return img;
         }
 
-        public static Text Label(Transform parent, string text, int size = 40, Color? color = null,
-            TextAnchor align = TextAnchor.MiddleLeft, FontStyle style = FontStyle.Normal)
+        public static Image MakeRounded(Image img, float radius)
+        {
+            img.sprite = RoundedSprite;
+            img.type = Image.Type.Sliced;
+            img.pixelsPerUnitMultiplier = RoundBorder / Mathf.Max(1f, radius);
+            return img;
+        }
+
+        public static Image Circle(Transform parent, string name, Color color, float size)
+        {
+            var img = Panel(parent, name, color);
+            img.sprite = CircleSprite;
+            img.raycastTarget = false;
+            Size(img, size, size);
+            img.rectTransform.sizeDelta = new Vector2(size, size);
+            return img;
+        }
+
+        /// <summary>유리 테두리 추가 (부모를 꽉 채움)</summary>
+        public static Image AddOutline(Graphic target, float radius, Color? color = null)
+        {
+            var o = Panel(target.transform, "Outline", color ?? GlassBorder);
+            o.sprite = OutlineSprite;
+            o.type = Image.Type.Sliced;
+            o.pixelsPerUnitMultiplier = RoundBorder / Mathf.Max(1f, radius);
+            o.raycastTarget = false;
+            Stretch(o.rectTransform);
+            o.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            return o;
+        }
+
+        /// <summary>반투명 유리 카드 (세로 정렬, 높이는 내용에 맞춰 자동)</summary>
+        public static RectTransform GlassCard(Transform parent, int padding = 44, float spacing = 18, Color? fill = null, Color? border = null)
+        {
+            var img = MakeRounded(Panel(parent, "Card", fill ?? Glass), CardRadius);
+            AddOutline(img, CardRadius, border);
+            VList(img, spacing, padding);
+            return img.rectTransform;
+        }
+
+        public static Text Label(Transform parent, string text, int size, Color? color = null,
+            TextAnchor align = TextAnchor.MiddleLeft, Weight weight = Weight.Regular)
         {
             var rt = Rect(parent, "Text");
             var t = rt.gameObject.AddComponent<Text>();
-            t.font = Font;
+            t.font = FontFor(weight);
             t.text = text;
             t.fontSize = size;
-            t.fontStyle = FontStyle.Normal; // 주아체는 원래 두꺼워서 굵게(Bold) 처리 안 함
-            t.lineSpacing = 1.1f;
-            t.color = color ?? TextDark;
+            t.color = color ?? TextPrimary;
             t.alignment = align;
+            t.supportRichText = true;
+            t.lineSpacing = 1.05f;
             t.horizontalOverflow = HorizontalWrapMode.Wrap;
             t.verticalOverflow = VerticalWrapMode.Overflow;
             t.raycastTarget = false;
             return t;
         }
 
-        public static Button Button(Transform parent, string label, UnityAction onClick, Color? color = null, int fontSize = 40)
+        /// <summary>영문 라벨에 자간을 주는 효과 (TONIGHT → T O N I G H T 처럼 얇은 간격)</summary>
+        public static string Spaced(string s)
         {
-            var bg = color ?? Primary;
-            var img = MakeRounded(Panel(parent, "Button:" + label, bg), ButtonRadius);
+            string gap = FontFor(Weight.Semi).HasCharacter('\u2009') ? "\u2009" : " ";
+            return string.Join(gap, s.ToCharArray());
+        }
+
+        public enum ButtonStyle { Primary, Gold, Glass, Ghost, Danger }
+
+        public static Button Button(Transform parent, string label, UnityAction onClick, ButtonStyle style = ButtonStyle.Primary,
+            int fontSize = 40, float radius = 40f)
+        {
+            Color bg, fg;
+            switch (style)
+            {
+                case ButtonStyle.Gold: bg = Gold; fg = TextOnGold; break;
+                case ButtonStyle.Glass: bg = GlassStrong; fg = TextPrimary; break;
+                case ButtonStyle.Ghost: bg = new Color(1, 1, 1, 0f); fg = TextMuted; break;
+                case ButtonStyle.Danger: bg = WithAlpha(Rose, 0.9f); fg = Color.white; break;
+                default: bg = Lavender; fg = Color.white; break;
+            }
+            var img = MakeRounded(Panel(parent, "Button:" + label, bg), radius);
+            if (style == ButtonStyle.Glass) AddOutline(img, radius);
             var btn = img.gameObject.AddComponent<Button>();
             btn.targetGraphic = img;
             var colors = btn.colors;
-            colors.pressedColor = new Color(0.85f, 0.83f, 0.95f);
             colors.highlightedColor = Color.white;
+            colors.pressedColor = new Color(0.8f, 0.8f, 0.85f);
+            colors.fadeDuration = 0.08f;
             btn.colors = colors;
             if (onClick != null) btn.onClick.AddListener(onClick);
-            var t = Label(img.transform, label, fontSize, TextOn(bg), TextAnchor.MiddleCenter);
-            Stretch(t.rectTransform, 8, 8, 4, 4);
+            var t = Label(img.transform, label, fontSize, fg, TextAnchor.MiddleCenter, Weight.Semi);
+            Stretch(t.rectTransform, 8, 8, 2, 2);
             return btn;
-        }
-
-        public static void SetButtonLabel(Button b, string label)
-        {
-            var t = b.GetComponentInChildren<Text>();
-            if (t != null) t.text = label;
         }
 
         public static LayoutElement Size(Component c, float height = -1, float width = -1, float flexWidth = -1)
@@ -235,49 +355,48 @@ namespace DreamCraft.UI
             return v;
         }
 
-        public static HorizontalLayoutGroup HRow(Transform parent, float height, float spacing = 16)
+        public static HorizontalLayoutGroup HRow(Transform parent, float height, float spacing = 16, bool expand = true)
         {
             var rt = Rect(parent, "Row");
             var h = rt.gameObject.AddComponent<HorizontalLayoutGroup>();
             h.spacing = spacing;
             h.childControlWidth = true; h.childControlHeight = true;
-            h.childForceExpandWidth = true; h.childForceExpandHeight = true;
-            h.childAlignment = TextAnchor.MiddleCenter;
-            Size(h, height);
+            h.childForceExpandWidth = expand; h.childForceExpandHeight = true;
+            h.childAlignment = TextAnchor.MiddleLeft;
+            if (height >= 0) Size(h, height);
             return h;
         }
 
-        /// <summary>카드(흰 배경 + 세로 정렬). 높이는 내용에 맞게 자동.</summary>
-        public static RectTransform CardBox(Transform parent, Color? color = null)
+        /// <summary>빈 공간 (가로 줄에서 양쪽 끝 정렬용)</summary>
+        public static void Spacer(Transform parent, float flex = 1f)
         {
-            var img = MakeRounded(Panel(parent, "Card", color ?? Card), CardRadius);
-            AddSoftShadow(img);
-            VList(img, 14, 40);
-            return img.rectTransform;
+            var rt = Rect(parent, "Spacer");
+            var le = rt.gameObject.AddComponent<LayoutElement>();
+            le.flexibleWidth = flex;
         }
 
         /// <summary>세로 스크롤 영역. 반환값은 내용(Content)을 넣을 곳.</summary>
-        public static RectTransform ScrollView(Transform parent, Color bg)
+        public static RectTransform ScrollView(Transform parent, int sidePadding = 60, int topPadding = 40, int bottomPadding = 260)
         {
-            var root = Panel(parent, "Scroll", bg);
+            var root = Panel(parent, "Scroll", new Color(0, 0, 0, 0));
             Stretch(root.rectTransform);
             var scroll = root.gameObject.AddComponent<ScrollRect>();
             scroll.horizontal = false;
             scroll.scrollSensitivity = 30f;
+            scroll.movementType = ScrollRect.MovementType.Elastic;
 
             var viewport = Rect(root.transform, "Viewport");
             Stretch(viewport);
             viewport.gameObject.AddComponent<RectMask2D>();
-            var vpImg = viewport.gameObject.AddComponent<Image>(); // 드래그 받기용 (투명)
-            vpImg.color = new Color(0, 0, 0, 0);
+            viewport.gameObject.AddComponent<Image>().color = new Color(0, 0, 0, 0); // 드래그 받기용
 
             var content = Rect(viewport, "Content");
             content.anchorMin = new Vector2(0, 1); content.anchorMax = new Vector2(1, 1);
             content.pivot = new Vector2(0.5f, 1);
             content.offsetMin = content.offsetMax = Vector2.zero;
-            VList(content, 28, 36);
-            var fitter = content.gameObject.AddComponent<ContentSizeFitter>();
-            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var v = VList(content, 30);
+            v.padding = new RectOffset(sidePadding, sidePadding, topPadding, bottomPadding);
+            content.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
             scroll.viewport = viewport;
             scroll.content = content;
@@ -287,6 +406,14 @@ namespace DreamCraft.UI
         public static void Clear(Transform t)
         {
             for (int i = t.childCount - 1; i >= 0; i--) Object.Destroy(t.GetChild(i).gameObject);
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            _light = _regular = _semi = _bold = _logo = null;
+            _round = _outline = _circle = _ring = null;
+            _bg = _vignette = null;
         }
     }
 

@@ -1,34 +1,45 @@
 using System;
+using System.Collections.Generic;
 using DreamCraft.Core;
 using DreamCraft.Game;
 using DreamCraft.Platform;
 using DreamCraft.World;
 using UnityEngine;
 using UnityEngine.UI;
+using W = DreamCraft.UI.Weight;
+using F = DreamCraft.UI.UIFactory;
 
 namespace DreamCraft.UI
 {
     /// <summary>
     /// 화면 구성: 홈 / 제작 / 내 숲 (아래 탭) + 잠금 화면 + 안내 메시지.
+    /// 디자인: 깊은 밤하늘 배경 + 반투명 유리 카드, 본문 프리텐다드, 로고만 주아체.
     /// 모든 UI를 코드로 만들어서, 씬을 따로 편집하지 않아도 바로 실행돼요.
     /// </summary>
     public class AppUI : MonoBehaviour
     {
         private enum Tab { Home, Craft, World }
+        private enum CraftFilter { All, Nature, Animal }
+
+        private const int Side = 60;            // 화면 좌우 여백
+        private const float TabBarH = 170f;
 
         private DreamCraftApp _app;
         private Tab _tab = Tab.Home;
+        private CraftFilter _filter = CraftFilter.All;
+        private bool _devOpen;
 
         private RectTransform _homeContent, _craftContent;
         private GameObject _homeScreen, _craftScreen, _worldScreen;
         private RectTransform _worldTray;
         private Text _worldHint;
-        private Button[] _tabButtons;
+        private readonly List<(Text label, Image dot)> _tabs = new List<(Text, Image)>();
         private GameObject _menuBackground;
         private Canvas _mainCanvas;
 
         private GameObject _lockScreen;
         private Text _lockRemaining, _lockUntil, _lockMethod;
+        private RectTransform _lockProgress;
         private GameObject _confirm;
 
         private Text _toast;
@@ -68,67 +79,80 @@ namespace DreamCraft.UI
 
         private void BuildLayout()
         {
-            var canvas = UIFactory.CreateCanvas(transform, "MainCanvas", 0);
+            var canvas = F.CreateCanvas(transform, "MainCanvas", 0);
             _mainCanvas = canvas;
-            _menuBackground = UIFactory.Gradient(canvas.transform, "DreamyBackground", UIFactory.BgTop, UIFactory.BgBottom).gameObject;
-            var safe = UIFactory.Rect(canvas.transform, "SafeArea");
-            UIFactory.Stretch(safe);
+            var bg = F.Rect(canvas.transform, "NightBackground");
+            F.Stretch(bg);
+            var raw = bg.gameObject.AddComponent<RawImage>();
+            raw.texture = F.BackgroundTexture;
+            raw.raycastTarget = false;
+            _menuBackground = bg.gameObject;
+
+            var safe = F.Rect(canvas.transform, "SafeArea");
+            F.Stretch(safe);
             safe.gameObject.AddComponent<SafeArea>();
 
-            const float tabH = 190f;
-            var screens = UIFactory.Stretch(UIFactory.Rect(safe, "Screens"), 0, 0, 0, tabH);
-
-            _homeContent = UIFactory.ScrollView(screens, UIFactory.Bg);
+            var screens = F.Stretch(F.Rect(safe, "Screens"));
+            _homeContent = F.ScrollView(screens, Side, 40, (int)TabBarH + 120);
             _homeScreen = _homeContent.GetComponentInParent<ScrollRect>().gameObject;
-            _craftContent = UIFactory.ScrollView(screens, UIFactory.Bg);
+            _craftContent = F.ScrollView(screens, Side, 40, (int)TabBarH + 120);
             _craftScreen = _craftContent.GetComponentInParent<ScrollRect>().gameObject;
             BuildWorldScreen(screens);
-
-            // 아래 탭 바
-            // 아래 탭 바: 밤하늘 남색의 떠 있는 둥근 바
-            var bar = UIFactory.MakeRounded(UIFactory.Panel(safe, "TabBar", UIFactory.SubColor), 60f);
-            UIFactory.AddSoftShadow(bar);
-            bar.rectTransform.anchorMin = new Vector2(0, 0); bar.rectTransform.anchorMax = new Vector2(1, 0);
-            bar.rectTransform.pivot = new Vector2(0.5f, 0);
-            bar.rectTransform.sizeDelta = new Vector2(-60, tabH - 40);
-            bar.rectTransform.anchoredPosition = new Vector2(0, 24);
-            var h = bar.gameObject.AddComponent<HorizontalLayoutGroup>();
-            h.padding = new RectOffset(16, 16, 16, 16); h.spacing = 12;
-            h.childControlWidth = h.childControlHeight = h.childForceExpandWidth = h.childForceExpandHeight = true;
-            _tabButtons = new[]
-            {
-                UIFactory.Button(bar.transform, "홈", () => SwitchTab(Tab.Home)),
-                UIFactory.Button(bar.transform, "제작", () => SwitchTab(Tab.Craft)),
-                UIFactory.Button(bar.transform, "내 숲", () => SwitchTab(Tab.World)),
-            };
+            BuildTabBar(safe);
 
             BuildLockScreen();
             BuildToast();
         }
 
+        /// <summary>아래에 떠 있는 남색 탭 바. 글자만, 선택된 탭은 흰 글씨 + 금색 점.</summary>
+        private void BuildTabBar(Transform safe)
+        {
+            var bar = F.MakeRounded(F.Panel(safe, "TabBar", F.WithAlpha(F.Navy, 0.94f)), 70f);
+            F.AddOutline(bar, 70f);
+            F.Anchor(bar.rectTransform, new Vector2(0.5f, 0f), new Vector2(1080 - Side * 2, TabBarH), new Vector2(0, 36));
+            var h = bar.gameObject.AddComponent<HorizontalLayoutGroup>();
+            h.padding = new RectOffset(20, 20, 0, 0);
+            h.childControlWidth = h.childControlHeight = h.childForceExpandWidth = h.childForceExpandHeight = true;
+
+            string[] names = { "홈", "제작", "내 숲" };
+            _tabs.Clear();
+            for (int i = 0; i < names.Length; i++)
+            {
+                var t = (Tab)i;
+                var cell = F.Panel(bar.transform, "Tab:" + names[i], new Color(0, 0, 0, 0));
+                cell.gameObject.AddComponent<Button>().onClick.AddListener(() => SwitchTab(t));
+                var label = F.Label(cell.transform, names[i], 38, F.TextMuted, TextAnchor.MiddleCenter, W.Semi);
+                F.Stretch(label.rectTransform, 0, 0, 0, 20);
+                var dot = F.Circle(cell.transform, "Dot", F.Gold, 12);
+                F.Anchor(dot.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(12, 12), new Vector2(0, -38));
+                dot.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+                _tabs.Add((label, dot));
+            }
+        }
+
         private void BuildWorldScreen(Transform parent)
         {
-            var root = UIFactory.Stretch(UIFactory.Rect(parent, "WorldScreen"));
+            var root = F.Stretch(F.Rect(parent, "WorldScreen"));
             _worldScreen = root.gameObject;
 
-            var hintBg = UIFactory.MakeRounded(UIFactory.Panel(root, "Hint", new Color(0.97f, 0.96f, 1f, 0.9f)), 50f);
-            hintBg.rectTransform.anchorMin = new Vector2(0, 1); hintBg.rectTransform.anchorMax = new Vector2(1, 1);
-            hintBg.rectTransform.pivot = new Vector2(0.5f, 1);
-            hintBg.rectTransform.sizeDelta = new Vector2(-60, 120);
-            hintBg.rectTransform.anchoredPosition = new Vector2(0, -24);
-            _worldHint = UIFactory.Label(hintBg.transform, "", 34, UIFactory.TextDark, TextAnchor.MiddleCenter);
-            UIFactory.Stretch(_worldHint.rectTransform, 20, 20, 10, 10);
+            var hint = F.MakeRounded(F.Panel(root, "Hint", F.WithAlpha(F.Navy, 0.78f)), F.PillRadius);
+            F.AddOutline(hint, 50f);
+            F.Anchor(hint.rectTransform, new Vector2(0.5f, 1f), new Vector2(1080 - Side * 2, 104), new Vector2(0, -30));
+            _worldHint = F.Label(hint.transform, "", 32, F.TextPrimary, TextAnchor.MiddleCenter);
+            F.Stretch(_worldHint.rectTransform, 30, 30, 0, 0);
 
-            var trayBg = UIFactory.MakeRounded(UIFactory.Panel(root, "Tray", new Color(0.97f, 0.96f, 1f, 0.94f)), UIFactory.CardRadius);
-            UIFactory.AddSoftShadow(trayBg);
-            trayBg.rectTransform.anchorMin = new Vector2(0, 0); trayBg.rectTransform.anchorMax = new Vector2(1, 0);
-            trayBg.rectTransform.pivot = new Vector2(0.5f, 0);
-            trayBg.rectTransform.sizeDelta = new Vector2(-60, 330);
-            trayBg.rectTransform.anchoredPosition = new Vector2(0, 12);
-            UIFactory.VList(trayBg, 14, 28);
-            trayBg.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize; // 아이템 수에 맞게 높이 자동
-            _worldTray = trayBg.rectTransform;
+            var tray = F.MakeRounded(F.Panel(root, "Tray", F.WithAlpha(F.Navy, 0.92f)), F.CardRadius);
+            F.AddOutline(tray, F.CardRadius);
+            tray.rectTransform.anchorMin = new Vector2(0, 0); tray.rectTransform.anchorMax = new Vector2(1, 0);
+            tray.rectTransform.pivot = new Vector2(0.5f, 0);
+            tray.rectTransform.sizeDelta = new Vector2(-Side * 2, 330);
+            tray.rectTransform.anchoredPosition = new Vector2(0, TabBarH + 56);
+            F.VList(tray, 22, 40);
+            tray.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize; // 아이템 수에 맞게 높이 자동
+            _worldTray = tray.rectTransform;
         }
+
+        // ================= 잠금 화면 =================
 
         private const float GiveUpCountdownSeconds = 10f;
         private CanvasGroup _lockInfo, _lockBottom, _countdownGroup;
@@ -137,92 +161,136 @@ namespace DreamCraft.UI
 
         /// <summary>
         /// 잠금 화면: 뒤로 내가 만든 숲(3D)이 밤하늘 아래 천천히 돌며 보이고,
-        /// 위에는 남은 시간, 아래에는 허용 앱/포기 버튼.
+        /// 위에는 남은 시간, 아래에는 허용 앱/포기.
         /// </summary>
         private void BuildLockScreen()
         {
-            var canvas = UIFactory.CreateCanvas(transform, "LockCanvas", 100);
-            var root = UIFactory.Panel(canvas.transform, "LockScreen", new Color(0, 0, 0, 0)); // 투명하지만 터치는 막음
-            UIFactory.Stretch(root.rectTransform);
+            var canvas = F.CreateCanvas(transform, "LockCanvas", 100);
+            var root = F.Panel(canvas.transform, "LockScreen", new Color(0, 0, 0, 0)); // 투명하지만 터치는 막음
+            F.Stretch(root.rectTransform);
             _lockScreen = root.gameObject;
 
-            var clear = new Color(UIFactory.NightTop.r, UIFactory.NightTop.g, UIFactory.NightTop.b, 0f);
-            var shade = new Color(UIFactory.NightTop.r, UIFactory.NightTop.g, UIFactory.NightTop.b, 0.85f);
-            var topShade = UIFactory.Gradient(root.transform, "TopShade", shade, clear).rectTransform;
-            topShade.anchorMin = new Vector2(0, 0.55f); topShade.anchorMax = Vector2.one;
-            var bottomShade = UIFactory.Gradient(root.transform, "BottomShade", clear, shade).rectTransform;
-            bottomShade.anchorMin = Vector2.zero; bottomShade.anchorMax = new Vector2(1, 0.5f);
+            Shade(root.transform, "TopShade", new Vector2(0, 0.5f), Vector2.one, true);
+            Shade(root.transform, "BottomShade", Vector2.zero, new Vector2(1, 0.45f), false);
 
-            var safe = UIFactory.Stretch(UIFactory.Rect(root.transform, "Safe"));
+            var safe = F.Stretch(F.Rect(root.transform, "Safe"));
             safe.gameObject.AddComponent<SafeArea>();
 
             // ---- 위: 남은 시간 ----
-            var top = UIFactory.Rect(safe, "Top");
+            var top = F.Rect(safe, "Top");
             top.anchorMin = new Vector2(0, 1); top.anchorMax = new Vector2(1, 1); top.pivot = new Vector2(0.5f, 1);
-            top.sizeDelta = new Vector2(-120, 520); top.anchoredPosition = new Vector2(0, -60);
-            UIFactory.VList(top, 6).childAlignment = TextAnchor.UpperCenter;
+            top.sizeDelta = new Vector2(-Side * 2 - 60, 600); top.anchoredPosition = new Vector2(0, -130);
+            F.VList(top, 0).childAlignment = TextAnchor.UpperCenter;
             _lockInfo = top.gameObject.AddComponent<CanvasGroup>();
-            UIFactory.Size(UIFactory.Label(top, "꿈나라 여행 중", 46, UIFactory.PointColor, TextAnchor.MiddleCenter), 70);
-            _lockUntil = UIFactory.Label(top, "", 44, Color.white, TextAnchor.MiddleCenter);
-            UIFactory.Size(_lockUntil, 70);
-            _lockRemaining = UIFactory.Label(top, "", 110, Color.white, TextAnchor.MiddleCenter);
-            UIFactory.Size(_lockRemaining, 150);
-            UIFactory.Size(UIFactory.Label(top, "끝까지 지키면 재료를 받을 수 있어요. 폰은 내려놓고 푹 자요!", 32, UIFactory.MainLight, TextAnchor.MiddleCenter), 100);
+            F.Size(F.Label(top, F.Spaced("SLEEPING"), 28, F.Gold, TextAnchor.MiddleCenter, W.Semi), 50);
+            _lockRemaining = F.Label(top, "", 230, Color.white, TextAnchor.MiddleCenter, W.Light);
+            F.Size(_lockRemaining, 270);
+            _lockUntil = F.Label(top, "", 38, F.TextSecondary, TextAnchor.MiddleCenter);
+            F.Size(_lockUntil, 60);
+            F.Size(F.Rect(top, "Gap"), 50);
+            var track = F.MakeRounded(F.Panel(top, "Progress", new Color(1, 1, 1, 0.12f)), 6f);
+            F.Size(track, 10);
+            var fill = F.MakeRounded(F.Panel(track.transform, "Fill", F.LavenderSoft), 6f);
+            _lockProgress = fill.rectTransform;
+            _lockProgress.anchorMin = Vector2.zero; _lockProgress.anchorMax = new Vector2(0, 1);
+            _lockProgress.offsetMin = _lockProgress.offsetMax = Vector2.zero;
+            F.Size(F.Rect(top, "Gap"), 30);
+            F.Size(F.Label(top, "끝까지 지키면 아침에 재료 상자가 도착해요", 32, F.TextMuted, TextAnchor.MiddleCenter), 50);
 
             // ---- 아래: 허용 앱 + 포기 ----
-            var bottom = UIFactory.Rect(safe, "Bottom");
+            var bottom = F.Rect(safe, "Bottom");
             bottom.anchorMin = Vector2.zero; bottom.anchorMax = new Vector2(1, 0); bottom.pivot = new Vector2(0.5f, 0);
-            bottom.sizeDelta = new Vector2(-100, 640); bottom.anchoredPosition = new Vector2(0, 50);
-            var bv = UIFactory.VList(bottom, 18);
+            bottom.sizeDelta = new Vector2(-Side * 2, 620); bottom.anchoredPosition = new Vector2(0, 50);
+            var bv = F.VList(bottom, 14);
             bv.childAlignment = TextAnchor.LowerCenter;
             _lockBottom = bottom.gameObject.AddComponent<CanvasGroup>();
-            UIFactory.Size(UIFactory.Label(bottom, "잠금 중에도 쓸 수 있는 앱", 32, UIFactory.MainLight, TextAnchor.MiddleCenter), 50);
-            var row = UIFactory.HRow(bottom, 130);
-            var nightBtn = new Color(0.29f, 0.27f, 0.56f, 0.9f);
-            UIFactory.Button(row.transform, "전화", AllowedApps.OpenPhone, nightBtn);
-            UIFactory.Button(row.transform, "문자", AllowedApps.OpenMessages, nightBtn);
-            UIFactory.Button(row.transform, "알람", AllowedApps.OpenAlarm, nightBtn);
+            F.Size(F.Label(bottom, "잠금 중에도 쓸 수 있어요", 30, F.TextMuted, TextAnchor.MiddleCenter), 50);
+            var apps = F.HRow(bottom, 210, 70, false);
+            apps.childAlignment = TextAnchor.MiddleCenter;
+            apps.childControlWidth = false;
+            AppCircle(apps.transform, "전화", AllowedApps.OpenPhone);
+            AppCircle(apps.transform, "문자", AllowedApps.OpenMessages);
+            AppCircle(apps.transform, "알람", AllowedApps.OpenAlarm);
+            F.Size(F.Rect(bottom, "Gap"), 30);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            var dbg = UIFactory.HRow(bottom, 90);
-            var dbgColor = new Color(0.17f, 0.16f, 0.38f, 0.9f);
-            UIFactory.Button(dbg.transform, "[테스트] +1시간", () => _app.DebugAdvance(TimeSpan.FromHours(1)), dbgColor, 30);
-            UIFactory.Button(dbg.transform, "[테스트] +3시간", () => _app.DebugAdvance(TimeSpan.FromHours(3)), dbgColor, 30);
-            UIFactory.Button(dbg.transform, "[테스트] 초기화", () => { ResetGiveUpUI(); _app.DebugResetAll(); LoadDraftFromData(); RefreshAll(); }, dbgColor, 30);
+            var dbg = F.HRow(bottom, 76, 14);
+            F.Button(dbg.transform, "테스트 +1시간", () => _app.DebugAdvance(TimeSpan.FromHours(1)), F.ButtonStyle.Glass, 26, 38);
+            F.Button(dbg.transform, "테스트 +3시간", () => _app.DebugAdvance(TimeSpan.FromHours(3)), F.ButtonStyle.Glass, 26, 38);
+            F.Button(dbg.transform, "테스트 초기화", () => { ResetGiveUpUI(); _app.DebugResetAll(); LoadDraftFromData(); RefreshAll(); }, F.ButtonStyle.Glass, 26, 38);
 #endif
-            var giveUp = UIFactory.Button(bottom, "잠금 포기하기", StartGiveUpCountdown, new Color(0.35f, 0.23f, 0.43f, 0.92f), 36);
-            UIFactory.Size(giveUp, 110);
-            _lockMethod = UIFactory.Label(bottom, "", 26, UIFactory.SubSoft, TextAnchor.MiddleCenter);
-            UIFactory.Size(_lockMethod, 40);
+            var giveUp = F.Button(bottom, "잠금 포기", StartGiveUpCountdown, F.ButtonStyle.Ghost, 34);
+            F.Size(giveUp, 100);
+            _lockMethod = F.Label(bottom, "", 24, F.WithAlpha(F.TextMuted, 0.7f), TextAnchor.MiddleCenter);
+            F.Size(_lockMethod, 36);
 
             // ---- 포기 카운트다운 (10초 동안 내 숲 둘러보기) ----
-            var cd = UIFactory.Stretch(UIFactory.Rect(safe, "Countdown"));
+            var cd = F.Stretch(F.Rect(safe, "Countdown"));
             _countdownGroup = cd.gameObject.AddComponent<CanvasGroup>();
-            var cdTop = UIFactory.Rect(cd, "CdTop");
+            var cdTop = F.Rect(cd, "CdTop");
             cdTop.anchorMin = new Vector2(0, 1); cdTop.anchorMax = new Vector2(1, 1); cdTop.pivot = new Vector2(0.5f, 1);
-            cdTop.sizeDelta = new Vector2(-120, 360); cdTop.anchoredPosition = new Vector2(0, -60);
-            UIFactory.VList(cdTop, 4).childAlignment = TextAnchor.UpperCenter;
-            _countdownText = UIFactory.Label(cdTop, "10", 150, UIFactory.PointColor, TextAnchor.MiddleCenter);
-            UIFactory.Size(_countdownText, 190);
-            UIFactory.Size(UIFactory.Label(cdTop, "포기하기 전에, 내가 만든 숲을 한 번 봐요", 36, Color.white, TextAnchor.MiddleCenter), 70);
-            var keep = UIFactory.Button(cd, "계속 잠그기", CancelGiveUp, UIFactory.Primary, 42);
-            var krt = (RectTransform)keep.transform;
-            krt.anchorMin = new Vector2(0, 0); krt.anchorMax = new Vector2(1, 0); krt.pivot = new Vector2(0.5f, 0);
-            krt.sizeDelta = new Vector2(-100, 130); krt.anchoredPosition = new Vector2(0, 80);
+            cdTop.sizeDelta = new Vector2(-Side * 2, 440); cdTop.anchoredPosition = new Vector2(0, -130);
+            F.VList(cdTop, 0).childAlignment = TextAnchor.UpperCenter;
+            F.Size(F.Label(cdTop, F.Spaced("BEFORE YOU GO"), 28, F.Gold, TextAnchor.MiddleCenter, W.Semi), 50);
+            _countdownText = F.Label(cdTop, "10", 240, Color.white, TextAnchor.MiddleCenter, W.Light);
+            F.Size(_countdownText, 280);
+            F.Size(F.Label(cdTop, "포기하기 전에, 내가 만든 숲을 한 번 봐요", 34, F.TextSecondary, TextAnchor.MiddleCenter), 60);
+            var keep = F.Button(cd, "계속 잠그기", CancelGiveUp, F.ButtonStyle.Primary, 40, F.PillRadius);
+            F.Anchor((RectTransform)keep.transform, new Vector2(0.5f, 0f), new Vector2(1080 - Side * 2, 140), new Vector2(0, 90));
 
             // ---- 마지막 확인창 ----
-            var dim = UIFactory.Panel(root.transform, "Confirm", new Color(0.05f, 0.04f, 0.15f, 0.6f));
-            UIFactory.Stretch(dim.rectTransform);
+            var dim = F.Panel(root.transform, "Confirm", new Color(0.03f, 0.02f, 0.1f, 0.7f));
+            F.Stretch(dim.rectTransform);
             _confirm = dim.gameObject;
-            var box = UIFactory.CardBox(dim.transform);
-            box.anchorMin = box.anchorMax = new Vector2(0.5f, 0.5f);
-            box.sizeDelta = new Vector2(900, 560);
-            UIFactory.Size(UIFactory.Label(box, "정말 포기할까요?", 50, UIFactory.TextDark, TextAnchor.MiddleCenter), 100);
-            UIFactory.Size(UIFactory.Label(box, "포기하면 오늘은 재료를 받을 수 없어요.", 38, UIFactory.TextSub, TextAnchor.MiddleCenter), 120);
-            var r = UIFactory.HRow(box, 130);
-            UIFactory.Button(r.transform, "계속 잠그기", CancelGiveUp, UIFactory.Primary);
-            UIFactory.Button(r.transform, "포기하기", () => { ResetGiveUpUI(); _app.GiveUpLock(); }, UIFactory.Danger);
+            var box = F.GlassCard(dim.transform, 64, 20, F.Navy, F.GlassBorder);
+            F.Anchor(box, new Vector2(0.5f, 0.5f), new Vector2(920, 0), Vector2.zero);
+            box.pivot = new Vector2(0.5f, 0.5f);
+            box.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            F.Size(F.Label(box, "정말 포기할까요?", 52, F.TextPrimary, TextAnchor.MiddleCenter, W.Bold), 80);
+            F.Size(F.Label(box, "오늘은 재료 상자를 받을 수 없어요.", 34, F.TextSecondary, TextAnchor.MiddleCenter), 70);
+            F.Size(F.Rect(box, "Gap"), 20);
+            var keep2 = F.Button(box, "계속 잠그기", CancelGiveUp, F.ButtonStyle.Primary, 38, F.PillRadius);
+            F.Size(keep2, 128);
+            var quit = F.Button(box, "포기하기", () => { ResetGiveUpUI(); _app.GiveUpLock(); }, F.ButtonStyle.Ghost, 34);
+            quit.GetComponentInChildren<Text>().color = F.Rose;
+            F.Size(quit, 96);
 
             ResetGiveUpUI();
+        }
+
+        private static void Shade(Transform parent, string name, Vector2 min, Vector2 max, bool darkTop)
+        {
+            var rt = F.Rect(parent, name);
+            rt.anchorMin = min; rt.anchorMax = max; rt.offsetMin = rt.offsetMax = Vector2.zero;
+            var raw = rt.gameObject.AddComponent<RawImage>();
+            var tex = new Texture2D(1, 64, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < 64; y++)
+            {
+                float t = y / 63f;                // 0=아래, 1=위
+                float a = darkTop ? t : 1f - t;
+                a = a * a * (3f - 2f * a) * 0.88f; // 부드럽게
+                tex.SetPixel(0, y, F.WithAlpha(F.NightTop, a));
+            }
+            tex.Apply();
+            raw.texture = tex;
+            raw.raycastTarget = false;
+        }
+
+        private static void AppCircle(Transform parent, string label, UnityEngine.Events.UnityAction onClick)
+        {
+            var col = F.Rect(parent, "App:" + label);
+            col.sizeDelta = new Vector2(150, 210);
+            var circle = F.Panel(col, "Circle", F.GlassStrong);
+            circle.sprite = F.CircleSprite;
+            circle.raycastTarget = true;
+            F.Anchor(circle.rectTransform, new Vector2(0.5f, 1f), new Vector2(140, 140), Vector2.zero);
+            var ring = F.Panel(circle.transform, "Ring", F.WithAlpha(Color.white, 0.14f));
+            ring.sprite = F.RingSprite; ring.raycastTarget = false;
+            F.Stretch(ring.rectTransform);
+            circle.gameObject.AddComponent<Button>().onClick.AddListener(onClick);
+            var glyph = F.Label(circle.transform, label.Substring(0, 1), 46, F.TextPrimary, TextAnchor.MiddleCenter, W.Semi);
+            F.Stretch(glyph.rectTransform);
+            var name = F.Label(col, label, 28, F.TextSecondary, TextAnchor.MiddleCenter);
+            F.Anchor(name.rectTransform, new Vector2(0.5f, 0f), new Vector2(150, 50), Vector2.zero);
         }
 
         private void StartGiveUpCountdown()
@@ -267,17 +335,15 @@ namespace DreamCraft.UI
 
         private void BuildToast()
         {
-            var canvas = UIFactory.CreateCanvas(transform, "ToastCanvas", 200);
-            var safe = UIFactory.Stretch(UIFactory.Rect(canvas.transform, "Safe"));
+            var canvas = F.CreateCanvas(transform, "ToastCanvas", 200);
+            var safe = F.Stretch(F.Rect(canvas.transform, "Safe"));
             safe.gameObject.AddComponent<SafeArea>();
-            var bg = UIFactory.MakeRounded(UIFactory.Panel(safe, "Toast", new Color(UIFactory.SubColor.r, UIFactory.SubColor.g, UIFactory.SubColor.b, 0.94f)), 60f);
+            var bg = F.MakeRounded(F.Panel(safe, "Toast", F.WithAlpha(F.Navy, 0.96f)), 60f);
+            F.AddOutline(bg, 60f, F.WithAlpha(F.LavenderSoft, 0.25f));
             bg.raycastTarget = false;
-            bg.rectTransform.anchorMin = new Vector2(0.5f, 1); bg.rectTransform.anchorMax = new Vector2(0.5f, 1);
-            bg.rectTransform.pivot = new Vector2(0.5f, 1);
-            bg.rectTransform.sizeDelta = new Vector2(960, 130);
-            bg.rectTransform.anchoredPosition = new Vector2(0, -40);
-            _toast = UIFactory.Label(bg.transform, "", 36, Color.white, TextAnchor.MiddleCenter);
-            UIFactory.Stretch(_toast.rectTransform, 24, 24, 10, 10);
+            F.Anchor(bg.rectTransform, new Vector2(0.5f, 1f), new Vector2(940, 120), new Vector2(0, -40));
+            _toast = F.Label(bg.transform, "", 34, F.TextPrimary, TextAnchor.MiddleCenter, W.Semi);
+            F.Stretch(_toast.rectTransform, 30, 30, 0, 0);
             _toastGroup = bg.gameObject.AddComponent<CanvasGroup>();
             _toastGroup.alpha = 0; _toastGroup.blocksRaycasts = false;
         }
@@ -304,13 +370,14 @@ namespace DreamCraft.UI
             _worldScreen.SetActive(_tab == Tab.World);
             _app.World.Controls.InputEnabled = _tab == Tab.World && !locked;
             _menuBackground.SetActive(_tab != Tab.World);
-            for (int i = 0; i < _tabButtons.Length; i++)
+            for (int i = 0; i < _tabs.Count; i++)
             {
                 bool on = i == (int)_tab;
-                _tabButtons[i].image.color = on ? UIFactory.MainColor : UIFactory.SubColor;
-                _tabButtons[i].GetComponentInChildren<Text>().color = on ? Color.white : UIFactory.SubSoft;
+                _tabs[i].label.color = on ? Color.white : F.TextMuted;
+                _tabs[i].dot.enabled = on;
             }
 
+            _statusText = null; _debugClock = null;
             if (_tab == Tab.Home) BuildHome();
             if (_tab == Tab.Craft) BuildCraft();
             if (_tab == Tab.World) BuildWorldTray();
@@ -335,13 +402,16 @@ namespace DreamCraft.UI
             {
                 var remain = _app.Sleep.LockEnd - now;
                 if (remain < TimeSpan.Zero) remain = TimeSpan.Zero;
-                _lockUntil.text = $"{_app.Sleep.LockEnd:HH:mm}까지";
-                _lockRemaining.text = $"{(int)remain.TotalHours}:{remain.Minutes:00}:{remain.Seconds:00}";
-                _lockMethod.text = "잠금 방식: " + _app.Lock.Name;
+                _lockUntil.text = $"{_app.Sleep.LockEnd:HH:mm}에 잠금이 풀려요";
+                _lockRemaining.text = $"{(int)remain.TotalHours}:{remain.Minutes:00}";
+                _lockMethod.text = "잠금 방식 · " + _app.Lock.Name;
+                double total = (_app.Sleep.LockEnd - _app.Sleep.LockStart).TotalSeconds;
+                float p = total > 0 ? Mathf.Clamp01((float)(1.0 - remain.TotalSeconds / total)) : 0f;
+                _lockProgress.anchorMax = new Vector2(p, 1);
             }
             if (_statusText != null) _statusText.text = StatusLine(now);
-            if (_debugClock != null) _debugClock.text = $"게임 시각: {now:MM/dd HH:mm:ss}" +
-                (GameClock.DebugOffset != TimeSpan.Zero ? $" (실제보다 +{GameClock.DebugOffset.TotalHours:0.#}시간)" : "");
+            if (_debugClock != null) _debugClock.text = $"게임 시각 {now:MM/dd HH:mm:ss}" +
+                (GameClock.DebugOffset != TimeSpan.Zero ? $"  ·  +{GameClock.DebugOffset.TotalHours:0.#}시간" : "");
         }
 
         private string StatusLine(DateTime now)
@@ -351,90 +421,376 @@ namespace DreamCraft.UI
             if (!d.Schedule.IsValid) return d.Schedule.ValidationMessage;
             var next = d.Schedule.NextStartAfter(now);
             var left = next - now;
-            string day = next.Date == now.Date ? "오늘" : "내일";
-            return $"다음 잠금: {day} {next:HH:mm}  ({(int)left.TotalHours}시간 {left.Minutes}분 후)";
+            return left.TotalHours >= 1
+                ? $"잠금까지 {(int)left.TotalHours}시간 {left.Minutes}분 남았어요"
+                : $"잠금까지 {left.Minutes}분 남았어요";
+        }
+
+        private static string Greeting(DateTime now)
+        {
+            int h = now.Hour;
+            if (h >= 5 && h < 11) return "좋은 아침이에요";
+            if (h >= 11 && h < 17) return "좋은 오후예요";
+            if (h >= 17 && h < 21) return "편안한 저녁이에요";
+            return "오늘도 푹 자요";
         }
 
         // ---------- 홈 ----------
         private void BuildHome()
         {
             var c = _homeContent;
-            UIFactory.Clear(c);
+            F.Clear(c);
             var d = _app.Data;
+            var now = GameClock.Now;
 
-            var title = UIFactory.Label(c, "Dream Craft", 80, UIFactory.SubColor);
-            UIFactory.Size(title, 110);
-            var sub = UIFactory.Label(c, "오늘 밤도 꿈에서 재료를 모아요", 36, UIFactory.SubSoft);
-            UIFactory.Size(sub, 50);
-            _statusText = UIFactory.Label(c, "", 38, UIFactory.TextSub);
-            UIFactory.Size(_statusText, 60);
+            // 머리: 로고 + 날짜
+            var head = F.HRow(c, 90, 0, false);
+            F.Size(F.Label(head.transform, "Dream Craft", 56, F.TextPrimary, TextAnchor.MiddleLeft, W.Logo), -1, 500);
+            F.Spacer(head.transform);
+            string[] days = { "일", "월", "화", "수", "목", "금", "토" };
+            F.Size(F.Label(head.transform, $"{now.Month}월 {now.Day}일 {days[(int)now.DayOfWeek]}요일", 30, F.TextMuted, TextAnchor.MiddleRight), -1, 360);
 
-            // 보상 카드
-            if (d.pendingReward.HasValue)
-            {
-                var card = UIFactory.CardBox(c, UIFactory.Hex("FFF4DA"));
-                UIFactory.Label(card, "잠금 성공! 보상이 도착했어요", 44, UIFactory.TextDark, TextAnchor.MiddleLeft, FontStyle.Bold);
-                UIFactory.Label(card, "끝까지 지킨 날만 받을 수 있는 재료 상자예요.", 34, UIFactory.TextSub);
-                var b = UIFactory.Button(card, "보상 받기", _app.ClaimReward, UIFactory.PointColor, 46);
-                UIFactory.Size(b, 130);
-            }
+            F.Size(F.Rect(c, "Gap"), 20);
+            F.Size(F.Label(c, Greeting(now), 76, F.TextPrimary, TextAnchor.MiddleLeft, W.Bold), 100);
+            _statusText = F.Label(c, "", 34, F.TextSecondary);
+            F.Size(_statusText, 50);
+            F.Size(F.Rect(c, "Gap"), 10);
 
-            // 스케줄 카드
-            {
-                var card = UIFactory.CardBox(c);
-                UIFactory.Label(card, "수면 스케줄", 44, UIFactory.TextDark, TextAnchor.MiddleLeft, FontStyle.Bold);
-                TimeRow(card, "잠드는 시각", () => _bedMin, v => _bedMin = v);
-                TimeRow(card, "일어나는 시각", () => _wakeMin, v => _wakeMin = v);
-                var draft = new SleepSchedule(_bedMin / 60, _bedMin % 60, _wakeMin / 60, _wakeMin % 60);
-                var dur = draft.Duration;
-                UIFactory.Label(card, $"잠금 시간: {(int)dur.TotalHours}시간 {dur.Minutes}분" +
-                    (draft.IsValid ? "" : "\n" + draft.ValidationMessage), 36, draft.IsValid ? UIFactory.TextSub : UIFactory.Danger);
-                UIFactory.Label(card, "최소 5시간 · 하루 보상 1번 · 허용 앱: 전화, 문자, 알람", 30, UIFactory.TextSub);
-                var row = UIFactory.HRow(card, 110);
-                UIFactory.Button(row.transform, "저장", () => _app.TrySetSchedule(draft), draft.IsValid ? UIFactory.Primary : UIFactory.Muted);
-                UIFactory.Button(row.transform, d.scheduleEnabled ? "자동 잠금: 켜짐" : "자동 잠금: 꺼짐",
-                    () => _app.SetScheduleEnabled(!d.scheduleEnabled), d.scheduleEnabled ? UIFactory.SubColor : UIFactory.Muted, 34);
-                bool dirty = _bedMin != d.bedHour * 60 + d.bedMinute || _wakeMin != d.wakeHour * 60 + d.wakeMinute;
-                if (dirty) UIFactory.Label(card, "아직 저장하지 않았어요", 30, UIFactory.Danger);
-            }
+            if (d.pendingReward.HasValue) RewardHero(c, d);
 
-            // 재료 카드
-            {
-                var card = UIFactory.CardBox(c);
-                UIFactory.Label(card, "내 재료", 44, UIFactory.TextDark, TextAnchor.MiddleLeft, FontStyle.Bold);
-                foreach (var id in MaterialIds.All)
-                    UIFactory.Label(card, $"{MaterialIds.DisplayName(id)}  {Inventory.Get(d.materials, id)}개", 38);
-            }
+            ScheduleCard(c, d);
+            AutoLockCard(c, d);
 
-            // 최근 기록
-            {
-                var card = UIFactory.CardBox(c);
-                UIFactory.Label(card, "최근 수면 기록", 44, UIFactory.TextDark, TextAnchor.MiddleLeft, FontStyle.Bold);
-                if (d.sleepLog.Count == 0) UIFactory.Label(card, "아직 기록이 없어요", 34, UIFactory.TextSub);
-                for (int i = d.sleepLog.Count - 1, n = 0; i >= 0 && n < 7; i--, n++)
-                {
-                    var e = d.sleepLog[i];
-                    var s = new DateTime(e.startTicks); var en = new DateTime(e.endTicks);
-                    string result = e.success ? (e.rewarded ? "성공 · 보상" : "성공 · 보상 없음") : "포기";
-                    UIFactory.Label(card, $"{s:MM/dd HH:mm} ~ {en:HH:mm}   {result}", 34, e.success ? UIFactory.TextDark : UIFactory.Danger);
-                }
-            }
+            SectionTitle(c, "보관함", "INVENTORY");
+            MaterialTiles(c, d);
+
+            SectionTitle(c, "최근 기록", "HISTORY");
+            HistoryCard(c, d);
+
+            F.Size(F.Label(c, "최소 5시간 · 하루 한 번 보상 · 잠금 중엔 전화, 문자, 알람만", 28, F.WithAlpha(F.TextMuted, 0.8f), TextAnchor.MiddleCenter), 80);
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            // 테스트 도구 (출시 빌드에서는 안 보임)
-            {
-                var card = UIFactory.CardBox(c, UIFactory.MainLight);
-                UIFactory.Label(card, "테스트 도구 (개발용)", 40, UIFactory.TextDark, TextAnchor.MiddleLeft, FontStyle.Bold);
-                _debugClock = UIFactory.Label(card, "", 32, UIFactory.TextSub);
-                var r1 = UIFactory.HRow(card, 100);
-                UIFactory.Button(r1.transform, "잠금 시각으로 이동", _app.DebugJumpToBedtime, UIFactory.Soft, 32);
-                UIFactory.Button(r1.transform, "+1시간", () => _app.DebugAdvance(TimeSpan.FromHours(1)), UIFactory.Soft, 32);
-                var r2 = UIFactory.HRow(card, 100);
-                UIFactory.Button(r2.transform, "재료 치트 +10", DebugGiveMaterials, UIFactory.Soft, 32);
-                UIFactory.Button(r2.transform, "데이터 초기화", () => { _app.DebugResetAll(); LoadDraftFromData(); RefreshAll(); }, UIFactory.Danger, 32);
-            }
+            DevTools(c);
 #endif
         }
+
+        /// <summary>
+        /// 보상 상자 카드: 홈 맨 위에, 금빛으로 크게. 상자 그림이 천천히 숨 쉬듯 움직이고 빛이 퍼져요.
+        /// </summary>
+        private void RewardHero(Transform c, PlayerData d)
+        {
+            var card = F.MakeRounded(F.Panel(c, "RewardHero", F.Gold), F.CardRadius);
+            F.Size(card, 560);
+            card.gameObject.AddComponent<RectMask2D>();
+
+            // 은은한 빛 (오른쪽 위에서 퍼짐)
+            var glow = F.Circle(card.transform, "Glow", new Color(1f, 0.97f, 0.85f, 0.55f), 760);
+            F.Anchor(glow.rectTransform, new Vector2(1f, 1f), new Vector2(760, 760), new Vector2(200, 260));
+            var glow2 = F.Circle(card.transform, "Glow2", F.WithAlpha(F.GoldDeep, 0.35f), 600);
+            F.Anchor(glow2.rectTransform, new Vector2(0f, 0f), new Vector2(600, 600), new Vector2(-260, -300));
+            // 작은 반짝임
+            Sparkle(card.transform, new Vector2(-170, -90), 18);
+            Sparkle(card.transform, new Vector2(-330, -200), 12);
+            Sparkle(card.transform, new Vector2(-110, -300), 10);
+
+            // 상자 그림
+            var box = F.Rect(card.transform, "Chest");
+            F.Anchor(box, new Vector2(1f, 1f), new Vector2(250, 230), new Vector2(-70, -80));
+            BuildChest(box);
+            box.gameObject.AddComponent<Breathe>();
+
+            // 글
+            var text = F.Rect(card.transform, "Text");
+            text.anchorMin = Vector2.zero; text.anchorMax = Vector2.one;
+            text.offsetMin = new Vector2(56, 56); text.offsetMax = new Vector2(-56, -56);
+            var v = F.VList(text, 6);
+            v.childAlignment = TextAnchor.UpperLeft;
+            F.Size(F.Label(text, F.Spaced("REWARD"), 26, F.WithAlpha(F.TextOnGold, 0.7f), TextAnchor.MiddleLeft, W.Bold), 40);
+            F.Size(F.Label(text, "재료 상자가\n도착했어요", 64, F.TextOnGold, TextAnchor.UpperLeft, W.Bold), 170);
+            int total = 0;
+            foreach (var e in d.pendingReward.materials) total += e.count;
+            F.Size(F.Label(text, $"어젯밤 끝까지 지켜서 받은 선물 · 재료 {total}개", 30, F.WithAlpha(F.TextOnGold, 0.75f)), 50);
+            var flex = F.Rect(text, "Flex"); flex.gameObject.AddComponent<LayoutElement>().flexibleHeight = 1;
+            var btn = F.Button(text, "상자 열기", _app.ClaimReward, F.ButtonStyle.Primary, 40, F.PillRadius);
+            btn.image.color = F.TextOnGold;
+            F.Size(btn, 130);
+        }
+
+        private static void Sparkle(Transform parent, Vector2 pos, float size)
+        {
+            var s = F.Circle(parent, "Sparkle", new Color(1f, 1f, 1f, 0.85f), size);
+            F.Anchor(s.rectTransform, new Vector2(1f, 1f), new Vector2(size, size), pos);
+            s.gameObject.AddComponent<Twinkle>();
+        }
+
+        /// <summary>도형으로 그린 보물 상자 (몸통 + 뚜껑 + 띠 + 자물쇠)</summary>
+        private static void BuildChest(RectTransform box)
+        {
+            var navy = F.TextOnGold;
+            var shadow = F.MakeRounded(F.Panel(box, "Shadow", F.WithAlpha(F.GoldDeep, 0.6f)), 40f);
+            F.Anchor(shadow.rectTransform, new Vector2(0.5f, 0f), new Vector2(230, 30), new Vector2(0, -8));
+            var body = F.MakeRounded(F.Panel(box, "Body", navy), 26f);
+            F.Anchor(body.rectTransform, new Vector2(0.5f, 0f), new Vector2(220, 130), new Vector2(0, 6));
+            var lid = F.MakeRounded(F.Panel(box, "Lid", F.Lavender), 34f);
+            F.Anchor(lid.rectTransform, new Vector2(0.5f, 0f), new Vector2(236, 84), new Vector2(0, 128));
+            var lidShine = F.MakeRounded(F.Panel(lid.transform, "Shine", F.WithAlpha(Color.white, 0.25f)), 14f);
+            F.Anchor(lidShine.rectTransform, new Vector2(0.5f, 1f), new Vector2(180, 14), new Vector2(0, -14));
+            var band = F.Panel(box, "Band", F.WithAlpha(F.Gold, 0.95f));
+            F.Anchor(band.rectTransform, new Vector2(0.5f, 0f), new Vector2(34, 206), new Vector2(0, 6));
+            var lockPlate = F.MakeRounded(F.Panel(box, "Lock", Color.white), 14f);
+            F.Anchor(lockPlate.rectTransform, new Vector2(0.5f, 0f), new Vector2(56, 60), new Vector2(0, 104));
+            var keyhole = F.Circle(lockPlate.transform, "Hole", navy, 16);
+            F.Anchor(keyhole.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(16, 16), new Vector2(0, 4));
+            keyhole.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            foreach (var g in box.GetComponentsInChildren<Graphic>()) g.raycastTarget = false;
+        }
+
+        private static void SectionTitle(Transform c, string title, string eng)
+        {
+            F.Size(F.Rect(c, "Gap"), 16);
+            var row = F.HRow(c, 60, 0, false);
+            F.Size(F.Label(row.transform, title, 40, F.TextPrimary, TextAnchor.MiddleLeft, W.Bold), -1, 400);
+            F.Spacer(row.transform);
+            F.Size(F.Label(row.transform, F.Spaced(eng), 22, F.TextMuted, TextAnchor.MiddleRight, W.Semi), -1, 400);
+        }
+
+        private void ScheduleCard(Transform c, PlayerData d)
+        {
+            var card = F.GlassCard(c, 50, 30);
+            var draft = new SleepSchedule(_bedMin / 60, _bedMin % 60, _wakeMin / 60, _wakeMin % 60);
+            var dur = draft.Duration;
+
+            // 24시간 원형 그래프
+            var holder = F.Rect(card, "RingHolder");
+            F.Size(holder, 560);
+            var ring = F.Rect(holder, "Ring");
+            F.Anchor(ring, new Vector2(0.5f, 0.5f), new Vector2(520, 520), Vector2.zero);
+            ring.pivot = new Vector2(0.5f, 0.5f);
+            var track = F.Panel(ring, "Track", new Color(1, 1, 1, 0.08f));
+            track.sprite = F.RingSprite; track.raycastTarget = false;
+            F.Stretch(track.rectTransform);
+            var arc = F.Panel(ring, "Arc", draft.IsValid ? F.Lavender : F.Rose);
+            arc.sprite = F.RingSprite; arc.raycastTarget = false;
+            arc.type = Image.Type.Filled;
+            arc.fillMethod = Image.FillMethod.Radial360;
+            arc.fillOrigin = (int)Image.Origin360.Top;
+            arc.fillClockwise = true;
+            arc.fillAmount = (float)(dur.TotalMinutes / 1440.0);
+            F.Stretch(arc.rectTransform);
+            float bedAngle = _bedMin / 1440f * 360f;
+            arc.rectTransform.localRotation = Quaternion.Euler(0, 0, -bedAngle);
+
+            // 눈금 (0, 6, 12, 18시)
+            for (int hr = 0; hr < 24; hr += 6)
+            {
+                float a = hr / 24f * Mathf.PI * 2f;
+                var tick = F.Label(ring, hr.ToString(), 24, F.TextMuted, TextAnchor.MiddleCenter);
+                F.Anchor(tick.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(60, 40), new Vector2(Mathf.Sin(a), Mathf.Cos(a)) * 200f);
+                tick.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            }
+            // 달(취침)과 해(기상) 점
+            Dot(ring, _bedMin, F.Gold, 34);
+            Dot(ring, _wakeMin, Color.white, 24);
+
+            var center = F.Rect(ring, "Center");
+            F.Anchor(center, new Vector2(0.5f, 0.5f), new Vector2(340, 220), Vector2.zero);
+            center.pivot = new Vector2(0.5f, 0.5f);
+            F.VList(center, 0).childAlignment = TextAnchor.MiddleCenter;
+            F.Size(F.Label(center, F.Spaced("TONIGHT"), 22, F.TextMuted, TextAnchor.MiddleCenter, W.Semi), 36);
+            string durText = dur.Minutes == 0 ? $"{(int)dur.TotalHours}시간" : $"{(int)dur.TotalHours}시간 {dur.Minutes}분";
+            F.Size(F.Label(center, durText, dur.Minutes == 0 ? 84 : 64, F.TextPrimary, TextAnchor.MiddleCenter, W.Light), 110);
+            F.Size(F.Label(center, $"{SleepSchedule.Format(_bedMin / 60, _bedMin % 60)}  →  {SleepSchedule.Format(_wakeMin / 60, _wakeMin % 60)}",
+                28, F.TextSecondary, TextAnchor.MiddleCenter), 44);
+
+            // 취침 / 기상 조절
+            var tiles = F.HRow(card, 250, 24);
+            TimeTile(tiles.transform, "취침", () => _bedMin, v => _bedMin = v);
+            TimeTile(tiles.transform, "기상", () => _wakeMin, v => _wakeMin = v);
+
+            if (!draft.IsValid)
+                F.Size(F.Label(card, draft.ValidationMessage, 30, F.Rose, TextAnchor.MiddleCenter), 50);
+
+            bool dirty = _bedMin != d.bedHour * 60 + d.bedMinute || _wakeMin != d.wakeHour * 60 + d.wakeMinute;
+            if (dirty)
+            {
+                var save = F.Button(card, draft.IsValid ? "이 시간으로 저장" : "저장할 수 없어요",
+                    draft.IsValid ? (UnityEngine.Events.UnityAction)(() => _app.TrySetSchedule(draft)) : null,
+                    draft.IsValid ? F.ButtonStyle.Primary : F.ButtonStyle.Glass, 36, F.PillRadius);
+                F.Size(save, 120);
+            }
+        }
+
+        private static void Dot(RectTransform ring, int minutes, Color color, float size)
+        {
+            float a = minutes / 1440f * Mathf.PI * 2f;
+            var dot = F.Circle(ring, "Dot", color, size);
+            F.Anchor(dot.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(size, size), new Vector2(Mathf.Sin(a), Mathf.Cos(a)) * 249f);
+            dot.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+        }
+
+        private void TimeTile(Transform parent, string label, Func<int> get, Action<int> set)
+        {
+            var tile = F.MakeRounded(F.Panel(parent, "Tile:" + label, new Color(1, 1, 1, 0.05f)), 40f);
+            F.AddOutline(tile, 40f);
+            var v = F.VList(tile, 6, 30);
+            v.childAlignment = TextAnchor.MiddleCenter;
+            F.Size(F.Label(tile.transform, label, 28, F.TextSecondary, TextAnchor.MiddleCenter), 40);
+            int m = get();
+            F.Size(F.Label(tile.transform, SleepSchedule.Format(m / 60, m % 60), 68, F.TextPrimary, TextAnchor.MiddleCenter, W.Light), 84);
+            var row = F.HRow(tile.transform, 76, 20, false);
+            row.childAlignment = TextAnchor.MiddleCenter;
+            row.childControlWidth = false;
+            RoundIcon(row.transform, "−", () => { set(Wrap(get() - 30)); RefreshAll(); });
+            RoundIcon(row.transform, "+", () => { set(Wrap(get() + 30)); RefreshAll(); });
+        }
+
+        private static void RoundIcon(Transform parent, string glyph, UnityEngine.Events.UnityAction onClick)
+        {
+            var b = F.Panel(parent, "Icon" + glyph, F.GlassStrong);
+            b.sprite = F.CircleSprite;
+            b.rectTransform.sizeDelta = new Vector2(76, 76);
+            var btn = b.gameObject.AddComponent<Button>();
+            btn.onClick.AddListener(onClick);
+            var t = F.Label(b.transform, glyph, 40, F.TextPrimary, TextAnchor.MiddleCenter, W.Light);
+            F.Stretch(t.rectTransform, 0, 0, 0, 4);
+        }
+
+        private static int Wrap(int minutes) => ((minutes % 1440) + 1440) % 1440;
+
+        private void AutoLockCard(Transform c, PlayerData d)
+        {
+            var card = F.MakeRounded(F.Panel(c, "AutoLock", F.Glass), F.CardRadius);
+            F.AddOutline(card, F.CardRadius);
+            F.Size(card, 170);
+            var row = card.gameObject.AddComponent<HorizontalLayoutGroup>();
+            row.padding = new RectOffset(50, 44, 0, 0);
+            row.childAlignment = TextAnchor.MiddleLeft;
+            row.childControlWidth = row.childControlHeight = true;
+            row.childForceExpandWidth = false; row.childForceExpandHeight = false;
+            var texts = F.Rect(card.transform, "Texts");
+            F.VList(texts, 4).childAlignment = TextAnchor.MiddleLeft;
+            F.Size(texts, -1, -1, 1);
+            F.Size(F.Label(texts, "자동 잠금", 38, F.TextPrimary, TextAnchor.MiddleLeft, W.Semi), 50);
+            F.Size(F.Label(texts, d.scheduleEnabled ? "매일 취침 시각에 시작돼요" : "꺼져 있어요. 켜야 재료를 모을 수 있어요", 28, F.TextMuted), 40);
+            Switch(card.transform, d.scheduleEnabled, () => _app.SetScheduleEnabled(!d.scheduleEnabled));
+        }
+
+        private static void Switch(Transform parent, bool on, UnityEngine.Events.UnityAction onClick)
+        {
+            var track = F.MakeRounded(F.Panel(parent, "Switch", on ? F.Lavender : new Color(1, 1, 1, 0.14f)), 44f);
+            F.Size(track, 84, 148);
+            track.gameObject.AddComponent<Button>().onClick.AddListener(onClick);
+            var knob = F.Circle(track.transform, "Knob", Color.white, 68);
+            F.Anchor(knob.rectTransform, new Vector2(on ? 1f : 0f, 0.5f), new Vector2(68, 68), new Vector2(on ? -8 : 8, 0));
+            knob.rectTransform.pivot = new Vector2(on ? 1f : 0f, 0.5f);
+        }
+
+        private static Color MaterialColor(string id)
+        {
+            switch (id)
+            {
+                case MaterialIds.Wood: return F.Hex("D9A273");
+                case MaterialIds.Stone: return F.Hex("B9BCD6");
+                case MaterialIds.Leaf: return F.Hex("8FD6A4");
+                case MaterialIds.Moonshard: return F.Gold;
+                default: return F.LavenderSoft;
+            }
+        }
+
+        private static void MaterialTiles(Transform c, PlayerData d)
+        {
+            var row = F.HRow(c, 250, 20);
+            foreach (var id in MaterialIds.All)
+            {
+                var tile = F.MakeRounded(F.Panel(row.transform, "Mat:" + id, F.Glass), 40f);
+                F.AddOutline(tile, 40f);
+                var v = F.VList(tile, 4, 24);
+                v.childAlignment = TextAnchor.MiddleCenter;
+                var orbHolder = F.Rect(tile.transform, "Orb");
+                F.Size(orbHolder, 84);
+                Orb(orbHolder, MaterialColor(id), 72);
+                F.Size(F.Label(tile.transform, Inventory.Get(d.materials, id).ToString(), 44, F.TextPrimary, TextAnchor.MiddleCenter, W.Bold), 56);
+                F.Size(F.Label(tile.transform, MaterialIds.DisplayName(id), 26, F.TextMuted, TextAnchor.MiddleCenter), 36);
+            }
+        }
+
+        /// <summary>재료 구슬: 바깥 은은한 빛 + 본체 + 왼쪽 위 하이라이트</summary>
+        private static void Orb(Transform parent, Color color, float size)
+        {
+            var halo = F.Circle(parent, "Halo", F.WithAlpha(color, 0.18f), size * 1.25f);
+            F.Anchor(halo.rectTransform, new Vector2(0.5f, 0.5f), Vector2.one * size * 1.25f, Vector2.zero);
+            halo.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            var body = F.Circle(parent, "Body", color, size * 0.8f);
+            F.Anchor(body.rectTransform, new Vector2(0.5f, 0.5f), Vector2.one * size * 0.8f, Vector2.zero);
+            body.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            var hi = F.Circle(body.transform, "Hi", new Color(1, 1, 1, 0.45f), size * 0.24f);
+            F.Anchor(hi.rectTransform, new Vector2(0.5f, 0.5f), Vector2.one * size * 0.24f, new Vector2(-size * 0.14f, size * 0.14f));
+            hi.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+        }
+
+        private static void HistoryCard(Transform c, PlayerData d)
+        {
+            var card = F.GlassCard(c, 44, 0);
+            if (d.sleepLog.Count == 0)
+            {
+                F.Size(F.Label(card, "첫 밤을 기다리고 있어요", 32, F.TextMuted, TextAnchor.MiddleCenter), 80);
+                return;
+            }
+            string[] days = { "일", "월", "화", "수", "목", "금", "토" };
+            for (int i = d.sleepLog.Count - 1, n = 0; i >= 0 && n < 5; i--, n++)
+            {
+                var e = d.sleepLog[i];
+                var s = new DateTime(e.startTicks); var en = new DateTime(e.endTicks);
+                if (n > 0) F.Size(F.Panel(card, "Divider", new Color(1, 1, 1, 0.06f)), 2);
+                var row = F.HRow(card, 96, 16, false);
+                F.Size(F.Label(row.transform, $"{s.Month}.{s.Day} {days[(int)s.DayOfWeek]}", 32, F.TextPrimary, TextAnchor.MiddleLeft, W.Semi), -1, 200);
+                F.Size(F.Label(row.transform, $"{s:HH:mm} – {en:HH:mm}", 30, F.TextSecondary), -1, 300);
+                F.Spacer(row.transform);
+                string result; Color col;
+                if (!e.success) { result = "포기"; col = F.Rose; }
+                else if (e.rewarded) { result = "보상 받음"; col = F.Gold; }
+                else { result = "성공"; col = F.LavenderSoft; }
+                Pill(row.transform, result, col);
+            }
+        }
+
+        private static void Pill(Transform parent, string text, Color color)
+        {
+            var p = F.MakeRounded(F.Panel(parent, "Pill", F.WithAlpha(color, 0.14f)), F.PillRadius);
+            p.raycastTarget = false;
+            var h = p.gameObject.AddComponent<HorizontalLayoutGroup>();
+            h.padding = new RectOffset(24, 24, 0, 0);
+            h.childAlignment = TextAnchor.MiddleCenter;
+            h.childControlWidth = h.childControlHeight = true;
+            h.childForceExpandWidth = false; h.childForceExpandHeight = true;
+            var le = F.Size(p, 56);
+            le.preferredHeight = 56;
+            var t = F.Label(p.transform, text, 26, color, TextAnchor.MiddleCenter, W.Semi);
+            t.horizontalOverflow = HorizontalWrapMode.Overflow;
+            p.gameObject.AddComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var wrap = p.rectTransform.parent.GetComponent<HorizontalLayoutGroup>();
+            if (wrap != null) wrap.childForceExpandHeight = false;
+        }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        /// <summary>테스트 도구 (출시 빌드에서는 안 보임). 평소엔 접혀 있어요.</summary>
+        private void DevTools(Transform c)
+        {
+            var toggle = F.Button(c, _devOpen ? "개발자 도구 접기" : "개발자 도구", () => { _devOpen = !_devOpen; RefreshAll(); }, F.ButtonStyle.Ghost, 28);
+            F.Size(toggle, 80);
+            if (!_devOpen) return;
+            var card = F.GlassCard(c, 40, 16, new Color(0, 0, 0, 0.18f));
+            _debugClock = F.Label(card, "", 28, F.TextMuted, TextAnchor.MiddleCenter);
+            F.Size(_debugClock, 44);
+            var r1 = F.HRow(card, 96, 14);
+            F.Button(r1.transform, "잠금 시각으로", _app.DebugJumpToBedtime, F.ButtonStyle.Glass, 30, 34);
+            F.Button(r1.transform, "+1시간", () => _app.DebugAdvance(TimeSpan.FromHours(1)), F.ButtonStyle.Glass, 30, 34);
+            var r2 = F.HRow(card, 96, 14);
+            F.Button(r2.transform, "재료 +10", DebugGiveMaterials, F.ButtonStyle.Glass, 30, 34);
+            var reset = F.Button(r2.transform, "데이터 초기화", () => { _app.DebugResetAll(); LoadDraftFromData(); RefreshAll(); }, F.ButtonStyle.Glass, 30, 34);
+            reset.GetComponentInChildren<Text>().color = F.Rose;
+        }
+#endif
 
         private void DebugGiveMaterials()
         {
@@ -442,94 +798,204 @@ namespace DreamCraft.UI
             _app.Save(); _app.NotifyChanged();
         }
 
-        private void TimeRow(Transform parent, string label, Func<int> get, Action<int> set)
+        // ---------- 제작 ----------
+        private static bool IsAnimal(Recipe r)
         {
-            var row = UIFactory.HRow(parent, 110, 12);
-            var l = UIFactory.Label(row.transform, label, 36);
-            UIFactory.Size(l, -1, 260);
-            UIFactory.Button(row.transform, "-30분", () => { set(Wrap(get() - 30)); RefreshAll(); }, UIFactory.Soft, 32);
-            var v = get();
-            var t = UIFactory.Label(row.transform, SleepSchedule.Format(v / 60, v % 60), 48, UIFactory.TextDark, TextAnchor.MiddleCenter, FontStyle.Bold);
-            UIFactory.Size(t, -1, 180);
-            UIFactory.Button(row.transform, "+30분", () => { set(Wrap(get() + 30)); RefreshAll(); }, UIFactory.Soft, 32);
+            foreach (var e in r.Cost) if (e.id == MaterialIds.Moonshard) return true;
+            return false;
         }
 
-        private static int Wrap(int minutes) => ((minutes % 1440) + 1440) % 1440;
-
-        // ---------- 제작 ----------
         private void BuildCraft()
         {
             var c = _craftContent;
-            UIFactory.Clear(c);
+            F.Clear(c);
             var d = _app.Data;
-            _statusText = null; _debugClock = null;
 
-            var title = UIFactory.Label(c, "제작 · 숲 테마", 68, UIFactory.SubColor);
-            UIFactory.Size(title, 100);
-            var parts = new System.Collections.Generic.List<string>();
-            foreach (var id in MaterialIds.All) parts.Add($"{MaterialIds.DisplayName(id)} {Inventory.Get(d.materials, id)}");
-            UIFactory.Label(c, "가진 재료: " + string.Join(" · ", parts), 34, UIFactory.TextSub);
+            F.Size(F.Rect(c, "Gap"), 20);
+            F.Size(F.Label(c, F.Spaced("WORKSHOP"), 26, F.Gold, TextAnchor.MiddleLeft, W.Semi), 40);
+            F.Size(F.Label(c, "제작", 76, F.TextPrimary, TextAnchor.MiddleLeft, W.Bold), 100);
 
+            // 가진 재료 (작은 칩)
+            var mats = F.HRow(c, 64, 14, false);
+            foreach (var id in MaterialIds.All) MaterialChip(mats.transform, id, Inventory.Get(d.materials, id), false);
+
+            // 분류 (전체 / 자연 / 동물)
+            F.Size(F.Rect(c, "Gap"), 6);
+            var seg = F.MakeRounded(F.Panel(c, "Segment", new Color(1, 1, 1, 0.06f)), F.PillRadius);
+            F.AddOutline(seg, 50f);
+            F.Size(seg, 100);
+            var sh = seg.gameObject.AddComponent<HorizontalLayoutGroup>();
+            sh.padding = new RectOffset(8, 8, 8, 8); sh.spacing = 6;
+            sh.childControlWidth = sh.childControlHeight = sh.childForceExpandWidth = sh.childForceExpandHeight = true;
+            string[] names = { "전체", "자연", "동물" };
+            for (int i = 0; i < 3; i++)
+            {
+                var f = (CraftFilter)i;
+                bool on = _filter == f;
+                var b = F.Button(seg.transform, names[i], () => { _filter = f; RefreshAll(); }, on ? F.ButtonStyle.Primary : F.ButtonStyle.Ghost, 32, F.PillRadius);
+                b.GetComponentInChildren<Text>().color = on ? Color.white : F.TextSecondary;
+            }
+
+            // 2열 카드
+            var grid = F.Rect(c, "Grid");
+            var g = grid.gameObject.AddComponent<GridLayoutGroup>();
+            g.cellSize = new Vector2((1080 - Side * 2 - 28) / 2f, 640);
+            g.spacing = new Vector2(28, 28);
+            g.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+            g.constraintCount = 2;
             foreach (var r in CraftingDatabase.All)
             {
-                var card = UIFactory.CardBox(c);
-                int owned = Inventory.Get(d.items, r.ItemId);
-                UIFactory.Label(card, $"{r.DisplayName}" + (owned > 0 ? $"   (가방에 {owned}개)" : ""), 42, UIFactory.TextDark, TextAnchor.MiddleLeft, FontStyle.Bold);
-                UIFactory.Label(card, "필요: " + r.CostText(), 34, UIFactory.TextSub);
-                bool can = CraftingDatabase.CanCraft(d, r);
-                var b = UIFactory.Button(card, can ? "제작하기" : "재료 부족", () => _app.Craft(r.ItemId), can ? UIFactory.Primary : UIFactory.Muted, 38);
-                UIFactory.Size(b, 100);
+                bool animal = IsAnimal(r);
+                if (_filter == CraftFilter.Nature && animal) continue;
+                if (_filter == CraftFilter.Animal && !animal) continue;
+                CraftCard(grid, d, r);
             }
+        }
+
+        private void CraftCard(Transform grid, PlayerData d, Recipe r)
+        {
+            int owned = Inventory.Get(d.items, r.ItemId);
+            bool can = CraftingDatabase.CanCraft(d, r);
+
+            var card = F.MakeRounded(F.Panel(grid, "Craft:" + r.ItemId, F.Glass), 44f);
+            F.AddOutline(card, 44f);
+            var v = F.VList(card, 10, 24);
+            v.childAlignment = TextAnchor.UpperLeft;
+
+            // 3D 미리보기
+            var thumbBg = F.MakeRounded(F.Panel(card.transform, "Thumb", new Color(1, 1, 1, 0.05f)), 32f);
+            F.Size(thumbBg, 300);
+            var glow = F.Circle(thumbBg.transform, "Glow", F.WithAlpha(F.LavenderSoft, 0.12f), 240);
+            F.Anchor(glow.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(240, 240), new Vector2(0, -10));
+            glow.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            var tex = ItemThumbnails.Get(r.ItemId);
+            if (tex != null)
+            {
+                var img = F.Rect(thumbBg.transform, "Model");
+                F.Anchor(img, new Vector2(0.5f, 0.5f), new Vector2(290, 290), Vector2.zero);
+                img.pivot = new Vector2(0.5f, 0.5f);
+                var raw = img.gameObject.AddComponent<RawImage>();
+                raw.texture = tex; raw.raycastTarget = false;
+            }
+            if (owned > 0)
+            {
+                var badge = F.MakeRounded(F.Panel(thumbBg.transform, "Owned", F.WithAlpha(F.Navy, 0.85f)), F.PillRadius);
+                F.Anchor(badge.rectTransform, new Vector2(1f, 1f), new Vector2(120, 50), new Vector2(-16, -16));
+                var bt = F.Label(badge.transform, $"보유 {owned}", 24, F.Gold, TextAnchor.MiddleCenter, W.Semi);
+                F.Stretch(bt.rectTransform);
+            }
+
+            F.Size(F.Label(card.transform, r.DisplayName, 38, F.TextPrimary, TextAnchor.MiddleLeft, W.Semi), 56);
+            var costs = F.HRow(card.transform, 50, 10, false);
+            foreach (var e in r.Cost)
+                MaterialChip(costs.transform, e.id, e.count, Inventory.Get(d.materials, e.id) < e.count, small: true);
+
+            var flex = F.Rect(card.transform, "Flex"); flex.gameObject.AddComponent<LayoutElement>().flexibleHeight = 1;
+            var btn = F.Button(card.transform, can ? "제작" : "재료 부족", can ? (UnityEngine.Events.UnityAction)(() => _app.Craft(r.ItemId)) : null,
+                can ? F.ButtonStyle.Primary : F.ButtonStyle.Glass, 32, F.PillRadius);
+            if (!can) btn.GetComponentInChildren<Text>().color = F.TextMuted;
+            F.Size(btn, 96);
+        }
+
+        /// <summary>재료 칩: 색 점 + 숫자 (부족하면 분홍)</summary>
+        private static void MaterialChip(Transform parent, string id, int count, bool lacking, bool small = false)
+        {
+            var chip = F.MakeRounded(F.Panel(parent, "Chip:" + id, new Color(1, 1, 1, small ? 0.06f : 0.07f)), F.PillRadius);
+            chip.raycastTarget = false;
+            var h = chip.gameObject.AddComponent<HorizontalLayoutGroup>();
+            h.padding = new RectOffset(small ? 14 : 20, small ? 18 : 24, 0, 0);
+            h.spacing = small ? 8 : 12;
+            h.childAlignment = TextAnchor.MiddleCenter;
+            h.childControlWidth = h.childControlHeight = true;
+            h.childForceExpandWidth = false; h.childForceExpandHeight = false;
+            chip.gameObject.AddComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var dot = F.Circle(chip.transform, "Dot", MaterialColor(id), small ? 20 : 24);
+            F.Size(dot, small ? 20 : 24, small ? 20 : 24);
+            string text = small ? count.ToString() : $"{MaterialIds.DisplayName(id)} {count}";
+            var t = F.Label(chip.transform, text, small ? 26 : 28, lacking ? F.Rose : F.TextPrimary, TextAnchor.MiddleCenter, W.Semi);
+            t.horizontalOverflow = HorizontalWrapMode.Overflow;
         }
 
         // ---------- 내 숲 ----------
         private void BuildWorldTray()
         {
-            _statusText = null; _debugClock = null;
             var t = _worldTray;
-            UIFactory.Clear(t);
+            F.Clear(t);
             var world = _app.World;
             var d = _app.Data;
 
             switch (world.CurrentMode)
             {
                 case ForestWorldView.Mode.Place:
-                    _worldHint.text = $"{CraftingDatabase.DisplayName(world.SelectedItemId)}: 땅을 탭해서 놓기 (방향 {world.PlaceRotation:0}°)";
+                    _worldHint.text = $"{CraftingDatabase.DisplayName(world.SelectedItemId)} · 땅을 탭해서 놓아요  ({world.PlaceRotation:0}°)";
                     break;
                 case ForestWorldView.Mode.Remove:
-                    _worldHint.text = "치우기: 물건을 탭하면 가방으로 돌아가요";
+                    _worldHint.text = "치우고 싶은 물건을 탭하면 가방으로 돌아가요";
                     break;
                 default:
-                    _worldHint.text = "드래그로 돌려보고, 두 손가락으로 확대해보세요";
+                    _worldHint.text = "드래그로 돌려보고, 두 손가락으로 확대해요";
                     break;
             }
 
-            var label = UIFactory.Label(t, "가방", 34, UIFactory.TextSub);
-            UIFactory.Size(label, 44);
-            HorizontalLayoutGroup row = null;
+            var head = F.HRow(t, 50, 0, false);
+            F.Size(F.Label(head.transform, "가방", 34, F.TextPrimary, TextAnchor.MiddleLeft, W.Bold), -1, 300);
+            F.Spacer(head.transform);
+            F.Size(F.Label(head.transform, F.Spaced("BAG"), 22, F.TextMuted, TextAnchor.MiddleRight, W.Semi), -1, 200);
+
+            var grid = F.Rect(t, "BagGrid");
+            var g = grid.gameObject.AddComponent<GridLayoutGroup>();
+            float cell = (1080 - Side * 2 - 80 - 3 * 18) / 4f;
+            g.cellSize = new Vector2(cell, cell + 10);
+            g.spacing = new Vector2(18, 18);
+            g.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+            g.constraintCount = 4;
             int shown = 0;
             foreach (var r in CraftingDatabase.All)
             {
                 int n = Inventory.Get(d.items, r.ItemId);
                 if (n <= 0) continue;
-                if (shown % 4 == 0) row = UIFactory.HRow(t, 100, 10); // 한 줄에 4개씩
                 bool selected = world.CurrentMode == ForestWorldView.Mode.Place && world.SelectedItemId == r.ItemId;
                 var id = r.ItemId;
-                UIFactory.Button(row.transform, $"{r.DisplayName} {n}", () => { world.SetMode(ForestWorldView.Mode.Place, id); RefreshAll(); },
-                    selected ? UIFactory.PointColor : UIFactory.Primary, 28);
+                BagSlot(grid, r, n, selected, () => { world.SetMode(ForestWorldView.Mode.Place, id); RefreshAll(); });
                 shown++;
             }
             if (shown == 0)
             {
-                var empty = UIFactory.Label(t, "가방이 비었어요. '제작' 탭에서 만들어보세요", 32, UIFactory.TextSub);
-                UIFactory.Size(empty, 110);
+                Destroy(grid.gameObject);
+                F.Size(F.Label(t, "가방이 비었어요. 제작 탭에서 만들어 보세요", 30, F.TextMuted, TextAnchor.MiddleCenter), 100);
             }
 
-            var tools = UIFactory.HRow(t, 100, 12);
-            UIFactory.Button(tools.transform, "돌리기", () => { world.RotateNext(); RefreshAll(); }, UIFactory.Soft, 32);
-            UIFactory.Button(tools.transform, "치우기", () => { world.SetMode(ForestWorldView.Mode.Remove); RefreshAll(); },
-                world.CurrentMode == ForestWorldView.Mode.Remove ? UIFactory.Danger : UIFactory.Soft, 32);
-            UIFactory.Button(tools.transform, "구경하기", () => { world.SetMode(ForestWorldView.Mode.View); RefreshAll(); }, UIFactory.Soft, 32);
+            var tools = F.HRow(t, 96, 14);
+            bool removing = world.CurrentMode == ForestWorldView.Mode.Remove;
+            F.Button(tools.transform, "돌리기", () => { world.RotateNext(); RefreshAll(); }, F.ButtonStyle.Glass, 30, F.PillRadius);
+            var rm = F.Button(tools.transform, "치우기", () => { world.SetMode(ForestWorldView.Mode.Remove); RefreshAll(); },
+                removing ? F.ButtonStyle.Danger : F.ButtonStyle.Glass, 30, F.PillRadius);
+            F.Button(tools.transform, "구경하기", () => { world.SetMode(ForestWorldView.Mode.View); RefreshAll(); },
+                world.CurrentMode == ForestWorldView.Mode.View ? F.ButtonStyle.Primary : F.ButtonStyle.Glass, 30, F.PillRadius);
+        }
+
+        private static void BagSlot(Transform grid, Recipe r, int count, bool selected, UnityEngine.Events.UnityAction onClick)
+        {
+            var slot = F.MakeRounded(F.Panel(grid, "Bag:" + r.ItemId, selected ? F.WithAlpha(F.Gold, 0.22f) : new Color(1, 1, 1, 0.06f)), 32f);
+            F.AddOutline(slot, 32f, selected ? F.Gold : F.GlassBorder);
+            slot.gameObject.AddComponent<Button>().onClick.AddListener(onClick);
+            var tex = ItemThumbnails.Get(r.ItemId);
+            if (tex != null)
+            {
+                var img = F.Rect(slot.transform, "Model");
+                img.anchorMin = new Vector2(0, 0.22f); img.anchorMax = Vector2.one;
+                img.offsetMin = new Vector2(10, 0); img.offsetMax = new Vector2(-10, -6);
+                var raw = img.gameObject.AddComponent<RawImage>();
+                raw.texture = tex; raw.raycastTarget = false;
+            }
+            var name = F.Label(slot.transform, r.DisplayName, 22, F.TextSecondary, TextAnchor.MiddleCenter);
+            var nrt = name.rectTransform;
+            nrt.anchorMin = Vector2.zero; nrt.anchorMax = new Vector2(1, 0.24f); nrt.offsetMin = new Vector2(4, 6); nrt.offsetMax = new Vector2(-4, 0);
+            name.horizontalOverflow = HorizontalWrapMode.Overflow;
+            var badge = F.Circle(slot.transform, "Count", selected ? F.Gold : F.Lavender, 46);
+            F.Anchor(badge.rectTransform, new Vector2(1f, 1f), new Vector2(46, 46), new Vector2(-8, -8));
+            var bt = F.Label(badge.transform, count.ToString(), 24, selected ? F.TextOnGold : Color.white, TextAnchor.MiddleCenter, W.Bold);
+            F.Stretch(bt.rectTransform);
         }
 
         // ---------- 안내 메시지 ----------
@@ -538,6 +1004,36 @@ namespace DreamCraft.UI
             _toast.text = msg;
             _toastTimer = 2.8f;
             _toastGroup.alpha = 1;
+        }
+    }
+
+    /// <summary>천천히 커졌다 작아지며 살짝 떠오르는 움직임 (보상 상자)</summary>
+    public class Breathe : MonoBehaviour
+    {
+        private Vector2 _base;
+        private void Start() { _base = ((RectTransform)transform).anchoredPosition; }
+        private void Update()
+        {
+            float t = Time.unscaledTime;
+            float s = 1f + Mathf.Sin(t * 2.2f) * 0.035f;
+            transform.localScale = new Vector3(s, s, 1f);
+            ((RectTransform)transform).anchoredPosition = _base + new Vector2(0, Mathf.Sin(t * 1.6f) * 8f);
+            transform.localRotation = Quaternion.Euler(0, 0, Mathf.Sin(t * 1.1f) * 2.5f);
+        }
+    }
+
+    /// <summary>반짝임 (투명도와 크기가 깜빡)</summary>
+    public class Twinkle : MonoBehaviour
+    {
+        private Graphic _g;
+        private float _phase;
+        private void Start() { _g = GetComponent<Graphic>(); _phase = UnityEngine.Random.value * 10f; }
+        private void Update()
+        {
+            float k = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 2.6f + _phase);
+            if (_g != null) { var c = _g.color; c.a = 0.25f + 0.75f * k; _g.color = c; }
+            float s = 0.7f + 0.5f * k;
+            transform.localScale = new Vector3(s, s, 1f);
         }
     }
 }
