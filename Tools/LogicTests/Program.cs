@@ -106,8 +106,8 @@ internal static class Program
         // --- 연속 보상 / 보너스 / 토템 ---
         Check(Inventory.Get(RewardCalculator.StreakMaterials(7, "a"), MaterialIds.Soul) == 1, "streak 7: soul");
         Check(Inventory.Get(RewardCalculator.StreakMaterials(14, "a"), MaterialIds.Soul) == 1, "streak 14: soul again");
-        Check(Total(RewardCalculator.StreakMaterials(3, "a")) == 6 && Inventory.Get(RewardCalculator.StreakMaterials(3, "a"), MaterialIds.Soul) == 0, "streak 3: +6 materials");
-        Check(Total(RewardCalculator.StreakMaterials(10, "a")) == 6, "streak 10: +6 materials (cycle)");
+        Check(Total(RewardCalculator.StreakMaterials(3, "a")) == 3 && Inventory.Get(RewardCalculator.StreakMaterials(3, "a"), MaterialIds.Soul) == 0, "streak 3: +3 materials");
+        Check(Total(RewardCalculator.StreakMaterials(10, "a")) == 3, "streak 10: +3 materials (cycle)");
         Check(RewardCalculator.StreakMaterials(5, "a").Count == 0, "streak 5: nothing extra");
         Check(RewardCalculator.BonusItems(30, "a")[0].id == SpecialItems.MoonLantern, "streak 30: lantern");
         bool allAnimalsNeedSoul = true;

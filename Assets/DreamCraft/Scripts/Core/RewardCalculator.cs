@@ -39,11 +39,11 @@ namespace DreamCraft.Core
         public const double BonusAnimalShare = 0.25;  // 보너스 중 동물 비율
         public const double VisitorChance = 0.35;     // 꿈 토템이 있을 때 동물이 놀러 올 확률
         public const int StreakMaterialDay = 3, StreakSoulDay = 7, StreakLanternDay = 30;
-        public const int StreakMaterialBonus = 6;     // 3일째(7일마다 반복) 추가 재료 수
+        public const int StreakMaterialBonus = 3;     // 3일째(7일마다 반복) 추가 재료 수
 
         /// <summary>
         /// 연속 성공 보상 (재료):
-        /// - 7일 주기의 3일째(3, 10, 17…) → 일반 재료 +6
+        /// - 7일 주기의 3일째(3, 10, 17…) → 일반 재료 +3
         /// - 7의 배수(7, 14, 21…) → 영혼 1개
         /// </summary>
         public static List<CountEntry> StreakMaterials(int streak, string dayKey)
