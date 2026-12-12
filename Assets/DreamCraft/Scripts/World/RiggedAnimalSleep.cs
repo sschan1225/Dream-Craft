@@ -36,13 +36,28 @@ namespace DreamCraft.World
 
         public override bool IsAsleep => _target >= 1f;
 
-        public void Setup(Transform pose, Animator animator, float height, string cacheKey)
+        private string _cacheKey;
+        private bool _tuckFront, _solved;
+        private int _framesSeen;
+
+        /// <param name="tuckFrontLegs">말/사슴처럼 앞다리를 가슴 아래로 접어 넣기 (false면 고양이처럼 앞으로 뻗기)</param>
+        public void Setup(Transform pose, Animator animator, float height, string cacheKey, bool tuckFrontLegs)
         {
             _pose = pose; _animator = animator; _height = height;
+            _cacheKey = cacheKey; _tuckFront = tuckFrontLegs;
             _seed = Random.value * 10f;
+        }
+
+        /// <summary>
+        /// 실제 대기 애니메이션 자세를 기준으로 접는 각도를 계산 (처음 몇 프레임 뒤에 한 번).
+        /// 뼈대 기본 자세로 계산하면 애니메이션 자세와 달라서 다리가 들려 보였어요.
+        /// </summary>
+        private void SolveNow()
+        {
+            _solved = true;
 
             var bones = new Dictionary<string, Transform>();
-            foreach (var t in pose.GetComponentsInChildren<Transform>())
+            foreach (var t in _pose.GetComponentsInChildren<Transform>())
                 if (!bones.ContainsKey(t.name)) bones[t.name] = t;
 
             if (!bones.TryGetValue("thigh.L", out var thigh)) return; // 뼈 구조가 다르면 그대로
@@ -50,22 +65,17 @@ namespace DreamCraft.World
             var hip = thigh.parent != null && thigh.parent.name.StartsWith("shoulder") ? thigh.parent : thigh;
             float hipY = Local(hip).y;
 
-            if (!Cache.TryGetValue(cacheKey, out var sol))
+            if (!Cache.TryGetValue(_cacheKey, out var sol))
             {
                 sol = Solve(bones, hipY);
-                Cache[cacheKey] = sol;
+                Cache[_cacheKey] = sol;
             }
             _drop = hipY * sol.DropRatio;
 
-            // 각 다리/꼬리 뼈에 각도 연결 (L/R 같은 각도)
+            // 다리/꼬리/목 뼈에 각도 연결
             foreach (var kv in sol.Angles)
-                foreach (var side in new[] { ".L", ".R", "" })
-                {
-                    var name = kv.Key.EndsWith(".L") ? kv.Key.Substring(0, kv.Key.Length - 2) + side : (side == "" ? kv.Key : null);
-                    if (name == null || !bones.TryGetValue(name, out var b)) continue;
-                    if (_joints.Exists(j => j.Bone == b)) continue;
+                if (bones.TryGetValue(kv.Key, out var b) && !_joints.Exists(j => j.Bone == b))
                     _joints.Add(new Joint { Bone = b, Angle = kv.Value });
-                }
             // 부모가 먼저 회전되도록 깊이 순서로 정렬
             _joints.Sort((a, b) => Depth(a.Bone).CompareTo(Depth(b.Bone)));
         }
@@ -121,25 +131,32 @@ namespace DreamCraft.World
             drop = Mathf.Max(0f, drop);
             sol.DropRatio = hipY > 0.0001f ? drop / hipY : 0f;
 
-            // 뒷다리: 무릎은 앞으로, 발목은 뒤로 접어서 땅에 깔기
-            var hind = Chain(thigh, "shin.L", "foot.L", "toe.L");
-            if (hind.Count >= 3)
+            // 왼쪽/오른쪽 다리를 따로 계산 (대기 자세에서 양쪽 다리 위치가 달라서)
+            foreach (var side in new[] { ".L", ".R" })
             {
-                var pts = new List<Vector2>(); foreach (var t in hind) pts.Add(P(t));
-                var best = SearchChain(pts, drop, hipY, front: false);
-                for (int i = 0; i < hind.Count - 1; i++) sol.Angles[hind[i].name] = best[i];
-            }
-
-            // 앞다리: 팔꿈치를 굽혀 땅에 대고 앞발은 앞으로
-            if (quadruped)
-            {
-                var front = new List<Transform> { frontRoot };
-                front.AddRange(Chain(frontThigh, "front_shin.L", "front_foot.L", "front_toe.L"));
-                if (front.Count >= 3)
+                // 뒷다리: 무릎은 앞으로, 발목은 뒤로 접어서 땅에 깔기
+                if (bones.TryGetValue("thigh" + side, out var th))
                 {
-                    var pts = new List<Vector2>(); foreach (var t in front) pts.Add(P(t));
-                    var best = SearchChain(pts, drop, hipY, front: true);
-                    for (int i = 0; i < front.Count - 1; i++) sol.Angles[front[i].name] = best[i];
+                    var hind = Chain(th, "shin" + side, "foot" + side, "toe" + side);
+                    if (hind.Count >= 3)
+                    {
+                        var pts = new List<Vector2>(); foreach (var t in hind) pts.Add(P(t));
+                        var best = SearchChain(pts, drop, hipY, front: false, tuck: false);
+                        for (int i = 0; i < hind.Count - 1; i++) sol.Angles[hind[i].name] = best[i];
+                    }
+                }
+
+                // 앞다리: 고양이과는 앞으로 뻗고, 말·사슴은 가슴 아래로 접어 넣기
+                if (quadruped && bones.TryGetValue("front_thigh" + side, out var fth) && fth.parent != null)
+                {
+                    var front = new List<Transform> { fth.parent };
+                    front.AddRange(Chain(fth, "front_shin" + side, "front_foot" + side, "front_toe" + side));
+                    if (front.Count >= 3)
+                    {
+                        var pts = new List<Vector2>(); foreach (var t in front) pts.Add(P(t));
+                        var best = SearchChain(pts, drop, hipY, front: true, tuck: _tuckFront);
+                        for (int i = 0; i < front.Count - 1; i++) sol.Angles[front[i].name] = best[i];
+                    }
                 }
             }
 
@@ -192,7 +209,7 @@ namespace DreamCraft.World
         }
 
         /// <summary>각도를 바꿔가며 "땅에 자연스럽게 엎드린" 자세에 가장 가까운 걸 찾아요</summary>
-        private static float[] SearchChain(List<Vector2> chain, float drop, float hipY, bool front)
+        private static float[] SearchChain(List<Vector2> chain, float drop, float hipY, bool front, bool tuck)
         {
             int n = chain.Count - 1;
             var best = new float[n];
@@ -213,9 +230,16 @@ namespace DreamCraft.World
                     for (int k = 1; k < pts.Length; k++)
                     {
                         if (pts[k].x < 0f) return; // 땅 아래 금지
-                        float target = (k == 1 ? (front ? 0.09f : 0.13f) : 0.04f) * hipY;
+                        float target = (k == 1 ? (tuck ? 0.15f : front ? 0.09f : 0.13f) : 0.04f) * hipY;
                         cost += (pts[k].x - target) * (pts[k].x - target);
                     }
+                    if (tuck && pts.Length > 3)
+                    {
+                        // 말·사슴: 무릎(손목)은 팔꿈치보다 앞, 발굽은 무릎 뒤로 접어 넣기
+                        if (pts[2].y < pts[1].y + 0.05f * hipY) cost += 1f;
+                        if (pts[pts.Length - 1].y > pts[2].y - 0.1f * hipY) cost += 1f;
+                    }
+                    else
                     if (!front)
                     {
                         if (pts[1].y < pts[0].y + 0.08f * hipY) cost += 1f;                       // 무릎은 엉덩이보다 앞
@@ -254,11 +278,17 @@ namespace DreamCraft.World
         private void LateUpdate()
         {
             if (_pose == null) return;
+            if (!_solved)
+            {
+                // 애니메이터가 대기 자세를 한두 번 적용한 뒤에 계산
+                if (++_framesSeen < 3) return;
+                SolveNow();
+            }
             _sleep = Mathf.MoveTowards(_sleep, _target, _speed * Time.deltaTime);
             float s = Mathf.SmoothStep(0f, 1f, _sleep);
 
             // 대기 애니메이션이 느려지다가 잠들면 거의 멈춤
-            if (_animator != null) _animator.speed = Mathf.Lerp(1f, 0.08f, s);
+            if (_animator != null) _animator.speed = Mathf.Lerp(1f, 0f, s); // 완전히 잠들면 멈춤 (다리 들썩임 방지)
 
             // 몸 낮추기 + 깊은 숨
             float breath = s * Mathf.Sin((Time.time + _seed) * 1.3f) * 0.025f;

@@ -205,7 +205,7 @@ namespace DreamCraft.World
             }
 
             var sleep = root.AddComponent<RiggedAnimalSleep>();
-            sleep.Setup(pose, animator, targetHeight, path);
+            sleep.Setup(pose, animator, targetHeight, path, tuckFrontLegs: itemId == "horse" || itemId == "deer");
             AddBoundsCollider(root);
             return root;
         }
