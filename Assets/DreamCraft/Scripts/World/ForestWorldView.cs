@@ -190,5 +190,135 @@ namespace DreamCraft.World
                 OnChanged?.Invoke();
             }
         }
+
+        // ================= 끌어서 놓기 =================
+        private GameObject _ghost;
+        private string _dragItem;
+        private bool _dragValid;
+        private float _dragX, _dragZ, _lastDragTime;
+        private readonly List<Material> _ghostMats = new List<Material>();
+        private readonly List<Color> _ghostBase = new List<Color>();
+        private static Material _ghostTemplate;
+
+        public bool IsDragging => _ghost != null;
+
+        /// <summary>가방에서 아이템을 끌기 시작: 반투명한 미리보기 모델을 만들어요.</summary>
+        public void BeginDrag(string itemId)
+        {
+            CancelDrag();
+            if (Inventory.Get(_data.items, itemId) <= 0) return;
+            SetMode(Mode.View);
+            _dragItem = itemId;
+            _ghost = LowPolyModels.Build(itemId, 0);
+            _ghost.name = "DragGhost";
+            _ghost.transform.SetParent(_itemsRoot, false);
+            foreach (var c in _ghost.GetComponentsInChildren<Collider>()) DestroyImmediate(c); // 땅 찾기 광선에 안 걸리게
+            MakeGhost(_ghost);
+            _ghost.SetActive(false);
+            _lastDragTime = Time.unscaledTime;
+        }
+
+        private void MakeGhost(GameObject go)
+        {
+            if (_ghostTemplate == null) _ghostTemplate = Resources.Load<Material>("Materials/GhostFade");
+            _ghostMats.Clear(); _ghostBase.Clear();
+            foreach (var r in go.GetComponentsInChildren<Renderer>())
+            {
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                var src = r.sharedMaterials;
+                var dst = new Material[src.Length];
+                for (int i = 0; i < src.Length; i++)
+                {
+                    var m = _ghostTemplate != null ? new Material(_ghostTemplate) : new Material(src[i]);
+                    var baseColor = src[i] != null && src[i].HasProperty("_Color") ? src[i].color : Color.white;
+                    if (src[i] != null && src[i].HasProperty("_MainTex") && src[i].mainTexture != null) m.mainTexture = src[i].mainTexture;
+                    dst[i] = m;
+                    _ghostMats.Add(m); _ghostBase.Add(baseColor);
+                }
+                r.sharedMaterials = dst;
+            }
+            SetGhostTint(true);
+        }
+
+        private void SetGhostTint(bool valid)
+        {
+            for (int i = 0; i < _ghostMats.Count; i++)
+            {
+                var c = _ghostBase[i];
+                if (!valid) c = new Color(1f, 0.45f, 0.5f);
+                c.a = valid ? 0.55f : 0.45f;
+                _ghostMats[i].color = c;
+            }
+        }
+
+        /// <summary>끄는 중: 손가락 아래 땅 위로 미리보기를 옮기고, 놓을 수 있는지 색으로 알려줘요.</summary>
+        public void UpdateDrag(Vector2 screenPos, bool overUI)
+        {
+            if (_ghost == null) return;
+            _lastDragTime = Time.unscaledTime;
+            if (overUI || !GroundPoint(screenPos, out _dragX, out _dragZ, out bool onItem))
+            {
+                _ghost.SetActive(false);
+                _dragValid = false;
+                return;
+            }
+            _ghost.SetActive(true);
+            _dragValid = !onItem && new Vector2(_dragX, _dragZ).magnitude <= WorldRadius - 0.5f;
+            _ghost.transform.localPosition = new Vector3(_dragX, _island.HeightAt(_dragX, _dragZ) + 0.05f, _dragZ);
+            _ghost.transform.localRotation = Quaternion.Euler(0, PlaceRotation, 0);
+            SetGhostTint(_dragValid);
+        }
+
+        /// <summary>손을 뗐을 때: 놓을 수 있는 곳이면 배치. 배치했으면 true.</summary>
+        public bool EndDrag(Vector2 screenPos, bool overUI)
+        {
+            if (_ghost == null) return false;
+            UpdateDrag(screenPos, overUI);
+            bool valid = _dragValid && _ghost.activeSelf;
+            string item = _dragItem;
+            float x = _dragX, z = _dragZ;
+            bool wasOverUI = overUI;
+            CancelDrag();
+            if (!valid)
+            {
+                if (!wasOverUI) OnMessage?.Invoke("여기에는 놓을 수 없어요");
+                return false;
+            }
+            if (WorldEditor.TryPlace(_data, _worldId, item, x, z, PlaceRotation, out var placement))
+            {
+                Spawn(placement);
+                OnChanged?.Invoke();
+                return true;
+            }
+            OnMessage?.Invoke("가방에 이 아이템이 없어요. 먼저 제작해주세요");
+            return false;
+        }
+
+        public void CancelDrag()
+        {
+            if (_ghost != null) Destroy(_ghost);
+            foreach (var m in _ghostMats) if (m != null) Destroy(m);
+            _ghostMats.Clear(); _ghostBase.Clear();
+            _ghost = null; _dragItem = null; _dragValid = false;
+        }
+
+        /// <summary>화면 좌표 → 섬 위 위치 (0.5칸 단위). onItem: 이미 놓인 물건 위인지</summary>
+        private bool GroundPoint(Vector2 screenPos, out float x, out float z, out bool onItem)
+        {
+            x = z = 0; onItem = false;
+            if (_cam == null) return false;
+            var ray = _cam.ScreenPointToRay(screenPos);
+            if (!Physics.Raycast(ray, out var hit, 200f, _groundLayerMaskAll)) return false;
+            onItem = hit.collider.GetComponentInParent<PlacedItemTag>() != null;
+            var local = transform.InverseTransformPoint(hit.point);
+            x = Mathf.Round(local.x * 2f) / 2f; z = Mathf.Round(local.z * 2f) / 2f;
+            return true;
+        }
+
+        private void Update()
+        {
+            // 안전장치: 끄는 도중 손을 뗐는데 끝 신호를 못 받았으면 정리
+            if (_ghost != null && !Input.GetMouseButton(0) && Input.touchCount == 0 && Time.unscaledTime - _lastDragTime > 0.5f) CancelDrag();
+        }
     }
 }

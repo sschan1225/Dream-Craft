@@ -380,7 +380,7 @@ namespace DreamCraft.UI
             _statusText = null; _debugClock = null;
             if (_tab == Tab.Home) BuildHome();
             if (_tab == Tab.Craft) BuildCraft();
-            if (_tab == Tab.World) BuildWorldTray();
+            if (_tab == Tab.World && !_app.World.IsDragging) BuildWorldTray();
             UpdateTimeTexts();
         }
 
@@ -933,7 +933,9 @@ namespace DreamCraft.UI
                     _worldHint.text = "치우고 싶은 물건을 탭하면 가방으로 돌아가요";
                     break;
                 default:
-                    _worldHint.text = "드래그로 돌려보고, 두 손가락으로 확대해요";
+                    _worldHint.text = d.items.Count > 0 && HasAnyItem(d)
+                        ? "가방의 아이템을 섬 위로 끌어다 놓아요"
+                        : "드래그로 돌려보고, 두 손가락으로 확대해요";
                     break;
             }
 
@@ -956,7 +958,11 @@ namespace DreamCraft.UI
                 if (n <= 0) continue;
                 bool selected = world.CurrentMode == ForestWorldView.Mode.Place && world.SelectedItemId == r.ItemId;
                 var id = r.ItemId;
-                BagSlot(grid, r, n, selected, () => { world.SetMode(ForestWorldView.Mode.Place, id); RefreshAll(); });
+                var slot = BagSlot(grid, r, n, selected, () => ShowToast("아이템을 꾹 눌러 섬 위로 끌어다 놓아요"));
+                var drag = slot.gameObject.AddComponent<BagDragSource>();
+                drag.Begin = e => { world.BeginDrag(id); _worldHint.text = $"{r.DisplayName}을(를) 놓을 곳으로 끌어요  ·  빨간색이면 놓을 수 없어요"; };
+                drag.Drag = e => world.UpdateDrag(e.position, IsOverUI(e));
+                drag.End = e => { if (!world.EndDrag(e.position, IsOverUI(e))) RefreshAll(); };
                 shown++;
             }
             if (shown == 0)
@@ -974,7 +980,14 @@ namespace DreamCraft.UI
                 world.CurrentMode == ForestWorldView.Mode.View ? F.ButtonStyle.Primary : F.ButtonStyle.Glass, 30, F.PillRadius);
         }
 
-        private static void BagSlot(Transform grid, Recipe r, int count, bool selected, UnityEngine.Events.UnityAction onClick)
+        /// <summary>끄는 손가락이 UI(가방, 탭 바) 위에 있는지 → 그 위에선 놓지 않음</summary>
+        private static bool IsOverUI(UnityEngine.EventSystems.PointerEventData e)
+        {
+            var go = e.pointerCurrentRaycast.gameObject;
+            return go != null && go.GetComponentInParent<Canvas>() != null;
+        }
+
+        private static Image BagSlot(Transform grid, Recipe r, int count, bool selected, UnityEngine.Events.UnityAction onClick)
         {
             var slot = F.MakeRounded(F.Panel(grid, "Bag:" + r.ItemId, selected ? F.WithAlpha(F.Gold, 0.22f) : new Color(1, 1, 1, 0.06f)), 32f);
             F.AddOutline(slot, 32f, selected ? F.Gold : F.GlassBorder);
@@ -996,6 +1009,13 @@ namespace DreamCraft.UI
             F.Anchor(badge.rectTransform, new Vector2(1f, 1f), new Vector2(46, 46), new Vector2(-8, -8));
             var bt = F.Label(badge.transform, count.ToString(), 24, selected ? F.TextOnGold : Color.white, TextAnchor.MiddleCenter, W.Bold);
             F.Stretch(bt.rectTransform);
+            return slot;
+        }
+
+        private static bool HasAnyItem(PlayerData d)
+        {
+            foreach (var r in CraftingDatabase.All) if (Inventory.Get(d.items, r.ItemId) > 0) return true;
+            return false;
         }
 
         // ---------- 안내 메시지 ----------
@@ -1005,6 +1025,16 @@ namespace DreamCraft.UI
             _toastTimer = 2.8f;
             _toastGroup.alpha = 1;
         }
+    }
+
+    /// <summary>가방 칸을 끌기 시작/끄는 중/놓음 이벤트를 받아 전달</summary>
+    public class BagDragSource : MonoBehaviour, UnityEngine.EventSystems.IBeginDragHandler,
+        UnityEngine.EventSystems.IDragHandler, UnityEngine.EventSystems.IEndDragHandler
+    {
+        public Action<UnityEngine.EventSystems.PointerEventData> Begin, Drag, End;
+        public void OnBeginDrag(UnityEngine.EventSystems.PointerEventData e) => Begin?.Invoke(e);
+        public void OnDrag(UnityEngine.EventSystems.PointerEventData e) => Drag?.Invoke(e);
+        public void OnEndDrag(UnityEngine.EventSystems.PointerEventData e) => End?.Invoke(e);
     }
 
     /// <summary>천천히 커졌다 작아지며 살짝 떠오르는 움직임 (보상 상자)</summary>
