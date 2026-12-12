@@ -126,6 +126,7 @@ namespace DreamCraft.World
             var go = LowPolyModels.Build(_data.visitorItemId, 0);
             go.name = "Visitor";
             _visitorGo = go;
+            GroundSnap.Attach(go, _island, _data.visitorItemId);
             go.transform.SetParent(_itemsRoot, false);
             go.transform.localPosition = new Vector3(_data.visitorX, _island.HeightAt(_data.visitorX, _data.visitorZ), _data.visitorZ);
             go.transform.localEulerAngles = new Vector3(0, _data.visitorRotY, 0);
@@ -154,6 +155,7 @@ namespace DreamCraft.World
             go.transform.localPosition = new Vector3(p.x, _island.HeightAt(p.x, p.z), p.z);
             go.transform.localEulerAngles = new Vector3(0, p.rotY, 0);
             go.AddComponent<PlacedItemTag>().Placement = p;
+            GroundSnap.Attach(go, _island, p.itemId); // 발/밑동을 실제 땅에 붙이기
             var animal = go.GetComponent<SleepableAnimal>();
             if (animal != null) { if (_night) animal.SleepInstant(); else animal.WakeInstant(); }
             _spawned.Add(go);
@@ -304,6 +306,7 @@ namespace DreamCraft.World
             _ghost = LowPolyModels.Build(itemId, 0);
             _ghost.name = "DragGhost";
             _ghost.transform.SetParent(_itemsRoot, false);
+            GroundSnap.Attach(_ghost, _island, itemId);
             foreach (var c in _ghost.GetComponentsInChildren<Collider>()) DestroyImmediate(c); // 땅 찾기 광선에 안 걸리게
             MakeGhost(_ghost);
             _ghost.SetActive(false);
