@@ -25,9 +25,21 @@ namespace DreamCraft.World
         static readonly Color MushRed = new Color(0.85f, 0.22f, 0.20f);
         static readonly Color Cream = new Color(0.95f, 0.90f, 0.78f);
 
+        /// <summary>
+        /// 플레이 시작마다 캐시 비우기. (Unity 6은 "Domain Reload"를 끈 채로 플레이하면
+        /// static 값이 이전 플레이에서 남아 있어서, 이미 지워진 머티리얼을 쓰다 분홍색이 될 수 있어요)
+        /// </summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            MatCache.Clear(); ConeMeshes.Clear(); RockMeshes.Clear(); ModelCache.Clear();
+            _baseMat = null;
+        }
+
         public static Material Mat(Color c)
         {
-            if (MatCache.TryGetValue(c, out var m)) return m;
+            // Unity에서는 플레이를 멈추면 코드로 만든 머티리얼이 지워질 수 있어서 "살아 있는지"까지 확인 (분홍색 땅 버그 원인)
+            if (MatCache.TryGetValue(c, out var m) && m != null) return m;
             if (_baseMat == null)
             {
                 // 기본 도형의 기본 머티리얼을 복사해서 쓰면 빌드에서 셰이더가 빠지는 문제를 피할 수 있어요.
@@ -354,7 +366,7 @@ namespace DreamCraft.World
 
         private static Mesh RockMesh(int variant)
         {
-            if (RockMeshes.TryGetValue(variant, out var m)) return m;
+            if (RockMeshes.TryGetValue(variant, out var m) && m != null) return m;
             // 정이십면체 꼭짓점을 랜덤하게 흔들어서 각진 돌 모양
             float t = (1f + Mathf.Sqrt(5f)) / 2f;
             var v = new List<Vector3>
@@ -395,7 +407,7 @@ namespace DreamCraft.World
         /// <summary>반지름 1, 높이 1의 로우폴리 원뿔 (면마다 정점을 따로 둬서 각진 느낌)</summary>
         private static Mesh ConeMesh(int sides)
         {
-            if (ConeMeshes.TryGetValue(sides, out var cached)) return cached;
+            if (ConeMeshes.TryGetValue(sides, out var cached) && cached != null) return cached;
             var verts = new List<Vector3>();
             var tris = new List<int>();
             var apex = new Vector3(0, 1, 0);

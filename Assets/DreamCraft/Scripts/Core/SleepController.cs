@@ -17,7 +17,7 @@ namespace DreamCraft.Core
     /// </summary>
     public class SleepController
     {
-        public enum TickEvent { None, LockStarted, LockCompleted }
+        public enum TickEvent { None, LockStarted, LockCompleted, LockCancelled }
 
         private readonly PlayerData _data;
 
@@ -33,6 +33,12 @@ namespace DreamCraft.Core
             var s = _data.session;
             if (s.active)
             {
+                // 시계가 뒤로 갔거나(폰 시간 변경, 테스트 시간 되감기) 저장 값이 이상하면 잠금 취소 (보상 없음)
+                if (new DateTime(s.endTicks) - now > SleepRules.MaxLockDuration + TimeSpan.FromMinutes(1))
+                {
+                    s.active = false;
+                    return TickEvent.LockCancelled;
+                }
                 if (now >= new DateTime(s.endTicks))
                 {
                     Complete();

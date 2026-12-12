@@ -47,6 +47,9 @@ namespace DreamCraft.Game
 
             _store = new LocalFileSaveStore();
             Data = _store.Load() ?? PlayerData.CreateNew(GameClock.Now);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            GameClock.DebugOffset = TimeSpan.FromTicks(Data.debugOffsetTicks); // 테스트로 감은 시간 이어가기
+#endif
             Sleep = new SleepController(Data);
             Lock = LockServiceFactory.Create();
 
@@ -118,6 +121,11 @@ namespace DreamCraft.Game
                     Lock.BeginLock(Sleep.LockEnd);
                     Save(); NotifyChanged();
                     break;
+                case SleepController.TickEvent.LockCancelled:
+                    Lock.EndLock();
+                    ShowToast("시계가 바뀌어서 이번 잠금은 취소됐어요");
+                    Save(); NotifyChanged();
+                    break;
                 case SleepController.TickEvent.LockCompleted:
                     Lock.EndLock();
                     ShowToast(Sleep.HasPendingReward ? "잘 잤어요! 보상을 받아보세요" : "잠금 완료! (오늘 보상은 이미 받았어요)");
@@ -175,6 +183,7 @@ namespace DreamCraft.Game
         public void DebugAdvance(TimeSpan t)
         {
             GameClock.DebugOffset += t;
+            Data.debugOffsetTicks = GameClock.DebugOffset.Ticks;
             TickNow(); NotifyChanged();
         }
 
@@ -183,6 +192,7 @@ namespace DreamCraft.Game
             var now = GameClock.Now;
             var next = Data.Schedule.NextStartAfter(now);
             GameClock.DebugOffset += next - now;
+            Data.debugOffsetTicks = GameClock.DebugOffset.Ticks;
             TickNow(); NotifyChanged();
         }
 

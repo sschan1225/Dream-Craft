@@ -9,6 +9,9 @@ namespace DreamCraft.Platform
     public static class GameClock
     {
         public static TimeSpan DebugOffset = TimeSpan.Zero;
+
+        [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => DebugOffset = TimeSpan.Zero;
         public static DateTime Now => DateTime.Now + DebugOffset;
     }
 }

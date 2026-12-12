@@ -75,6 +75,9 @@ namespace DreamCraft.Core
         public PendingReward pendingReward = new PendingReward();
 
         public List<SleepLogEntry> sleepLog = new List<SleepLogEntry>();
+
+        /// <summary>테스트 도구로 시간을 앞으로 감은 양 (개발용). 저장해둬야 다시 실행해도 잠금 시간이 꼬이지 않아요.</summary>
+        public long debugOffsetTicks;
         public List<WorldSave> worlds = new List<WorldSave>();
 
         public SleepSchedule Schedule

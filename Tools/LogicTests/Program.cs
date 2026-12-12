@@ -80,6 +80,13 @@ internal static class Program
         c2.Tick(T(13, 23, 30));
         Check(!c2.TrySetSchedule(new SleepSchedule(23, 30, 3, 30), out _), "cannot edit while locked");
 
+        // --- 시계가 뒤로 가면 잠금 취소 (보상 없음) ---
+        var d4 = PlayerData.CreateNew(T(12, 12));
+        var c4 = new SleepController(d4);
+        c4.Tick(T(12, 23, 30));
+        Check(c4.Tick(T(9, 23, 30)) == SleepController.TickEvent.LockCancelled, "clock moved back: cancel");
+        Check(c4.State == SleepState.Waiting && !c4.HasPendingReward, "cancel: no reward");
+
         // --- 보상 결정성 / 길이 ---
         var r1 = RewardCalculator.Calculate(TimeSpan.FromHours(8), "2026-12-13");
         var r2 = RewardCalculator.Calculate(TimeSpan.FromHours(8), "2026-12-13");
