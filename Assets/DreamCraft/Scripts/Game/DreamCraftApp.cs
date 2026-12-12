@@ -73,7 +73,7 @@ namespace DreamCraft.Game
                 cam.tag = "MainCamera";
             }
             cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.62f, 0.80f, 0.95f);
+            cam.backgroundColor = new Color(0.82f, 0.79f, 0.98f); // 라벤더빛 하늘
 
             if (FindFirstObjectByType<Light>() == null)
             {
