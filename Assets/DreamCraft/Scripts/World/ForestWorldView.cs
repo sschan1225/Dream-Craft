@@ -182,7 +182,7 @@ namespace DreamCraft.World
             if (animal != null) animal.WakeInstant(); // 잠깐 깨어 있다가 마지막에 잠들기
 
             Controls.PlayTour(pos, facing, duration, onEnd);
-            if (animal != null) _cinematic = StartCoroutine(SleepLater(animal, duration * 0.72f, duration * 0.25f));
+            if (animal != null) _cinematic = StartCoroutine(SleepLater(animal, duration * 0.62f, duration * 0.25f)); // 카메라가 다가가는 동안 잠들기 시작 → 10초 전에 완전히 잠듦
         }
 
         private System.Collections.IEnumerator SleepLater(SleepableAnimal animal, float delay, float fallSeconds)

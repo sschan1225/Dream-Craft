@@ -77,7 +77,8 @@ namespace DreamCraft.World
         private void UpdateTour()
         {
             _tourT += Time.deltaTime;
-            float split = _tourDur * 0.7f;
+            float split = _tourDur * 0.55f;          // 앞 55%: 숲 둘러보기
+            float arrive = _tourDur * 0.75f;         // 75%까지 동물에게 다가가고, 그 뒤로는 그 자리에 머물러요
             const float midPitch = 26f, midDist = 12f, sweep = 220f;
             if (_tourT < split)
             {
@@ -89,7 +90,7 @@ namespace DreamCraft.World
             }
             else
             {
-                float v = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((_tourT - split) / (_tourDur - split)));
+                float v = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((_tourT - split) / (arrive - split)));
                 _yaw = Mathf.LerpAngle(_startYaw + sweep, _tourTargetYaw, v);
                 _pitch = Mathf.Lerp(midPitch, 16f, v);
                 _distance = Mathf.Lerp(midDist, 4.2f, v);

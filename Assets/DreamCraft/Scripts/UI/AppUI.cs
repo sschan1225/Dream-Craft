@@ -196,6 +196,8 @@ namespace DreamCraft.UI
         private CanvasGroup _lockInfo, _lockBottom, _countdownGroup;
         private Text _countdownText;
         private float _countdown = -1f; // -1 = 카운트다운 아님
+        private float _sleepHold = -1f; // 카운트다운이 끝난 뒤 동물이 자는 모습을 보여주는 시간 (-1 = 아님)
+        private const float SleepHoldSeconds = 3f;
 
         /// <summary>
         /// 잠금 화면: 뒤로 내가 만든 숲(3D)이 밤하늘 아래 천천히 돌며 보이고,
@@ -347,20 +349,33 @@ namespace DreamCraft.UI
         private void ResetGiveUpUI()
         {
             _countdown = -1f;
+            _sleepHold = -1f;
             _confirm.SetActive(false);
             SetGroup(_lockInfo, true); SetGroup(_lockBottom, true); SetGroup(_countdownGroup, false);
         }
 
         private void UpdateCountdown()
         {
+            if (_sleepHold >= 0f)
+            {
+                // 숫자는 감추고 잠든 동물을 충분히 보여준 뒤 마지막 확인
+                _sleepHold -= Time.unscaledDeltaTime;
+                if (_sleepHold <= 0f)
+                {
+                    _sleepHold = -1f;
+                    SetGroup(_countdownGroup, false);
+                    _confirm.SetActive(true);
+                }
+                return;
+            }
             if (_countdown < 0f) return;
             _countdown -= Time.unscaledDeltaTime;
             _countdownText.text = Mathf.CeilToInt(Mathf.Max(0f, _countdown)).ToString();
             if (_countdown <= 0f)
             {
                 _countdown = -1f;
-                SetGroup(_countdownGroup, false);
-                _confirm.SetActive(true); // 10초가 끝나면 마지막 확인
+                _countdownText.text = "";
+                _sleepHold = SleepHoldSeconds; // 10초가 끝나도 바로 묻지 않고 잠든 모습을 잠깐 더 보여줘요
             }
         }
 
@@ -409,7 +424,7 @@ namespace DreamCraft.UI
         {
             bool locked = _app.Sleep.State == SleepState.Locked;
             _lockScreen.SetActive(locked);
-            if (!locked && (_countdown >= 0f || _confirm.activeSelf)) ResetGiveUpUI();
+            if (!locked && (_countdown >= 0f || _sleepHold >= 0f || _confirm.activeSelf)) ResetGiveUpUI();
             _mainCanvas.gameObject.SetActive(!locked); // 잠금 중엔 메뉴를 숨기고 숲만 보이게
             _app.World.SetLockedNight(locked);
 
