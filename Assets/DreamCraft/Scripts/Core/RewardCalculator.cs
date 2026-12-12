@@ -7,7 +7,7 @@ namespace DreamCraft.Core
     /// 잠금을 끝까지 지켰을 때 여는 재료 상자 (하루 한 번, 한 번만 뽑음).
     /// 상자 확률 (합 100%):
     ///   일반 재료 1개 75% / 2개 20% / 3개 3% / 영혼 1개 1% / 달빛 조각 1개 0.5% / 일반 재료 5개 0.495% / 전설 백호 0.005%
-    /// "일반 재료 N개"의 한 개 한 개는 나무·돌·잎 각 33%, 영혼 1%.
+    /// "일반 재료 N개"의 한 개 한 개는 나무·돌·잎·꽃잎·솔방울 각 19.8%, 영혼 1%.
     /// 같은 날짜는 항상 같은 결과가 나오도록 날짜로 시드를 고정 (다시 뽑기 방지).
     /// </summary>
     public static class RewardCalculator
@@ -26,10 +26,11 @@ namespace DreamCraft.Core
             (BoxOutcome.Legendary, 0.005),
         };
 
-        /// <summary>일반 재료 한 개를 뽑을 때 (가중치 %)</summary>
+        /// <summary>일반 재료 한 개를 뽑을 때 (가중치, 합 1000 = 100%): 기본 재료 5종 각 19.8%, 영혼 1%</summary>
         public static readonly (string id, int weight)[] MaterialPool =
         {
-            (MaterialIds.Wood, 33), (MaterialIds.Stone, 33), (MaterialIds.Leaf, 33), (MaterialIds.Soul, 1),
+            (MaterialIds.Wood, 198), (MaterialIds.Stone, 198), (MaterialIds.Leaf, 198),
+            (MaterialIds.Petal, 198), (MaterialIds.Pinecone, 198), (MaterialIds.Soul, 10),
         };
 
         public static BoxOutcome RollBox(double roll01)

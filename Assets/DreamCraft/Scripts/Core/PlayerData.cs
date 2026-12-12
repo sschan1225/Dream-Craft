@@ -130,6 +130,7 @@ namespace DreamCraft.Core
             // 첫날에도 제작을 체험할 수 있게 조금 줌
             Inventory.Add(d.materials, MaterialIds.Wood, 2);
             Inventory.Add(d.materials, MaterialIds.Leaf, 2);
+            Inventory.Add(d.materials, MaterialIds.Pinecone, 2);
             d.worlds.Add(new WorldSave { worldId = ThemeIds.Forest });
             return d;
         }

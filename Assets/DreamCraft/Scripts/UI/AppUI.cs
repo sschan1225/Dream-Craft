@@ -800,6 +800,8 @@ namespace DreamCraft.UI
                 case MaterialIds.Wood: return F.Hex("D9A273");
                 case MaterialIds.Stone: return F.Hex("B9BCD6");
                 case MaterialIds.Leaf: return F.Hex("8FD6A4");
+                case MaterialIds.Petal: return F.Hex("F6A9C8");
+                case MaterialIds.Pinecone: return F.Hex("B57A4A");
                 case MaterialIds.Moonshard: return F.Gold;
                 case MaterialIds.Soul: return F.Hex("A9E4FF");
                 default: return F.LavenderSoft;
@@ -808,10 +810,17 @@ namespace DreamCraft.UI
 
         private static void MaterialTiles(Transform c, PlayerData d)
         {
-            var row = F.HRow(c, 250, 20);
+            // 재료 7종: 4칸씩 두 줄
+            var grid = F.Rect(c, "MatGrid");
+            var g = grid.gameObject.AddComponent<GridLayoutGroup>();
+            g.cellSize = new Vector2((1080 - Side * 2 - 20 * 3) / 4f, 230);
+            g.spacing = new Vector2(20, 20);
+            g.constraint = GridLayoutGroup.Constraint.FixedColumnCount; g.constraintCount = 4;
+            int rows = (MaterialIds.All.Length + 3) / 4;
+            F.Size(grid, rows * 230 + (rows - 1) * 20);
             foreach (var id in MaterialIds.All)
             {
-                var tile = F.MakeRounded(F.Panel(row.transform, "Mat:" + id, F.Glass), 40f);
+                var tile = F.MakeRounded(F.Panel(grid, "Mat:" + id, F.Glass), 40f);
                 F.AddOutline(tile, 40f);
                 var v = F.VList(tile, 4, 24);
                 v.childAlignment = TextAnchor.MiddleCenter;
@@ -926,8 +935,15 @@ namespace DreamCraft.UI
             F.Size(F.Label(c, "제작", 76, F.TextPrimary, TextAnchor.MiddleLeft, W.Bold), 100);
 
             // 가진 재료 (작은 칩)
-            var mats = F.HRow(c, 64, 14, false);
-            foreach (var id in MaterialIds.All) MaterialChip(mats.transform, id, Inventory.Get(d.materials, id), false);
+            // 7종이라 두 줄로 (작은 칩: 아이콘 + 개수)
+            var mats = F.Rect(c, "Mats");
+            var mg = mats.gameObject.AddComponent<GridLayoutGroup>();
+            mg.cellSize = new Vector2((1080 - Side * 2 - 14 * 3) / 4f, 64);
+            mg.spacing = new Vector2(14, 14);
+            mg.constraint = GridLayoutGroup.Constraint.FixedColumnCount; mg.constraintCount = 4;
+            mg.childAlignment = TextAnchor.UpperLeft;
+            F.Size(mats, 64 * 2 + 14);
+            foreach (var id in MaterialIds.All) MaterialChip(mats, id, Inventory.Get(d.materials, id), false, small: true);
 
             // 검색
             F.Size(F.Rect(c, "Gap"), 6);
@@ -1161,7 +1177,8 @@ namespace DreamCraft.UI
             h.childAlignment = TextAnchor.MiddleCenter;
             h.childControlWidth = h.childControlHeight = true;
             h.childForceExpandWidth = false; h.childForceExpandHeight = false;
-            chip.gameObject.AddComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            if (parent.GetComponent<GridLayoutGroup>() == null) // 격자 안에서는 칸 크기를 따름
+                chip.gameObject.AddComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
             if (F.MaterialIcon(id) != null) F.Icon(chip.transform, id, small ? 36 : 42);
             else { var dot = F.Circle(chip.transform, "Dot", MaterialColor(id), small ? 20 : 24); F.Size(dot, small ? 20 : 24, small ? 20 : 24); }
             string text = small ? count.ToString() : $"{MaterialIds.DisplayName(id)} {count}";

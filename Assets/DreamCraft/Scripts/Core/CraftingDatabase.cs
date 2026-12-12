@@ -36,19 +36,19 @@ namespace DreamCraft.Core
     {
         public static readonly Recipe[] All =
         {
-            new Recipe("pine_tree", "소나무", ThemeIds.Forest, (MaterialIds.Wood, 2), (MaterialIds.Leaf, 2)),
-            new Recipe("bush", "덤불", ThemeIds.Forest, (MaterialIds.Leaf, 3)),
+            new Recipe("pine_tree", "소나무", ThemeIds.Forest, (MaterialIds.Wood, 2), (MaterialIds.Pinecone, 2)),
+            new Recipe("bush", "덤불", ThemeIds.Forest, (MaterialIds.Leaf, 2), (MaterialIds.Petal, 1)),
             new Recipe("rock", "바위", ThemeIds.Forest, (MaterialIds.Stone, 3)),
-            new Recipe("mushroom", "버섯", ThemeIds.Forest, (MaterialIds.Leaf, 1), (MaterialIds.Stone, 1)),
+            new Recipe("mushroom", "버섯", ThemeIds.Forest, (MaterialIds.Petal, 1), (MaterialIds.Stone, 1)),
             new Recipe("log_bench", "통나무 벤치", ThemeIds.Forest, (MaterialIds.Wood, 4)),
             new Recipe("torch", "횃불", ThemeIds.Forest, (MaterialIds.Wood, 2), (MaterialIds.Stone, 1)),
             new Recipe("tiger", "호랑이", ThemeIds.Forest, (MaterialIds.Stone, 3), (MaterialIds.Wood, 3), (MaterialIds.Soul, 1)),
-            new Recipe("deer", "사슴", ThemeIds.Forest, (MaterialIds.Leaf, 4), (MaterialIds.Wood, 3), (MaterialIds.Soul, 1)),
+            new Recipe("deer", "사슴", ThemeIds.Forest, (MaterialIds.Leaf, 3), (MaterialIds.Petal, 2), (MaterialIds.Wood, 2), (MaterialIds.Soul, 1)),
             new Recipe("kitty", "고양이", ThemeIds.Forest, (MaterialIds.Leaf, 2), (MaterialIds.Stone, 2), (MaterialIds.Soul, 1)),
-            new Recipe("dog", "강아지", ThemeIds.Forest, (MaterialIds.Wood, 2), (MaterialIds.Stone, 2), (MaterialIds.Soul, 1)),
+            new Recipe("dog", "강아지", ThemeIds.Forest, (MaterialIds.Wood, 2), (MaterialIds.Pinecone, 2), (MaterialIds.Soul, 1)),
             new Recipe("horse", "말", ThemeIds.Forest, (MaterialIds.Wood, 5), (MaterialIds.Leaf, 3), (MaterialIds.Soul, 1)),
-            new Recipe("penguin", "펭귄", ThemeIds.Forest, (MaterialIds.Stone, 4), (MaterialIds.Soul, 1)),
-            new Recipe("chicken", "닭", ThemeIds.Forest, (MaterialIds.Leaf, 2), (MaterialIds.Wood, 1), (MaterialIds.Soul, 1)),
+            new Recipe("penguin", "펭귄", ThemeIds.Forest, (MaterialIds.Stone, 3), (MaterialIds.Pinecone, 1), (MaterialIds.Soul, 1)),
+            new Recipe("chicken", "닭", ThemeIds.Forest, (MaterialIds.Petal, 2), (MaterialIds.Pinecone, 1), (MaterialIds.Soul, 1)),
         };
 
         /// <summary>제작할 수 없는 특별 아이템 (잠으로만 얻는 보상, 유료 아이템)</summary>

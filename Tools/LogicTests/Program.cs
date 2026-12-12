@@ -125,7 +125,10 @@ internal static class Program
             var rng = new Random(1); int s2 = 0, w = 0, n = 100000;
             for (int i = 0; i < n; i++) { var id = RewardCalculator.RollMaterial(rng); if (id == MaterialIds.Soul) s2++; if (id == MaterialIds.Wood) w++; }
             Check(Math.Abs(s2 / (double)n - 0.01) < 0.003, "material pool soul ~1%");
-            Check(Math.Abs(w / (double)n - 0.33) < 0.01, "material pool wood ~33%");
+            int pw = 0; foreach (var e in RewardCalculator.MaterialPool) pw += e.weight;
+            Check(pw == 1000, "material pool sums to 100%");
+            Check(Array.Exists(RewardCalculator.MaterialPool, e => e.id == MaterialIds.Petal) && Array.Exists(RewardCalculator.MaterialPool, e => e.id == MaterialIds.Pinecone), "petal + pinecone in pool");
+            Check(Math.Abs(w / (double)n - 0.198) < 0.01, "material pool wood ~19.8%");
         }
 
         // --- 처음 접속 선물 ---
