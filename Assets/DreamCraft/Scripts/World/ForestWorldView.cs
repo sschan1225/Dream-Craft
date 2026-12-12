@@ -24,6 +24,8 @@ namespace DreamCraft.World
         /// <summary>배치/회수가 일어나면 호출 (저장 + UI 갱신용)</summary>
         public System.Action OnChanged;
         public System.Action<string> OnMessage;
+        /// <summary>배치 대기/선택이 바뀌면 호출 (버튼 갱신용, 저장은 안 함)</summary>
+        public System.Action OnSelectionChanged;
 
         private PlayerData _data;
         private string _worldId;
@@ -67,6 +69,7 @@ namespace DreamCraft.World
 
         public void Rebuild()
         {
+            Deselect();
             foreach (var go in _spawned) Destroy(go);
             _spawned.Clear();
             var world = _data.GetWorld(_worldId);
@@ -154,9 +157,24 @@ namespace DreamCraft.World
 
         private void HandleTap(Vector2 screenPos)
         {
-            if (_cam == null || CurrentMode == Mode.View) return;
+            if (_cam == null) return;
             var ray = _cam.ScreenPointToRay(screenPos);
-            if (!Physics.Raycast(ray, out var hit, 200f, _groundLayerMaskAll)) return;
+            if (!Physics.Raycast(ray, out var hit, 200f, _groundLayerMaskAll)) { Deselect(); return; }
+
+            if (CurrentMode == Mode.View)
+            {
+                // 배치 대기 중: 땅을 탭하면 그 자리로 옮기기
+                if (_pending)
+                {
+                    UpdateDrag(screenPos, false);
+                    _ghost.SetActive(true);
+                    return;
+                }
+                // 놓인 물건 탭 → 선택 (돌리기/가방에 넣기), 빈 땅 탭 → 선택 해제
+                var picked = hit.collider.GetComponentInParent<PlacedItemTag>();
+                if (picked != null) Select(picked); else Deselect();
+                return;
+            }
 
             if (CurrentMode == Mode.Remove)
             {
@@ -196,16 +214,18 @@ namespace DreamCraft.World
         private string _dragItem;
         private bool _dragValid;
         private float _dragX, _dragZ, _lastDragTime;
+        private bool _pending;
         private readonly List<Material> _ghostMats = new List<Material>();
         private readonly List<Color> _ghostBase = new List<Color>();
         private static Material _ghostTemplate;
 
-        public bool IsDragging => _ghost != null;
+        public bool IsDragging => _ghost != null && !_pending;
 
         /// <summary>가방에서 아이템을 끌기 시작: 반투명한 미리보기 모델을 만들어요.</summary>
         public void BeginDrag(string itemId)
         {
             CancelDrag();
+            Deselect();
             if (Inventory.Get(_data.items, itemId) <= 0) return;
             SetMode(Mode.View);
             _dragItem = itemId;
@@ -275,23 +295,110 @@ namespace DreamCraft.World
             if (_ghost == null) return false;
             UpdateDrag(screenPos, overUI);
             bool valid = _dragValid && _ghost.activeSelf;
-            string item = _dragItem;
-            float x = _dragX, z = _dragZ;
-            bool wasOverUI = overUI;
-            CancelDrag();
             if (!valid)
             {
-                if (!wasOverUI) OnMessage?.Invoke("여기에는 놓을 수 없어요");
+                CancelDrag();
+                if (!overUI) OnMessage?.Invoke("여기에는 놓을 수 없어요");
+                OnSelectionChanged?.Invoke();
                 return false;
             }
+            // 바로 놓지 않고 "배치 대기": 돌리기/취소/배치 확정 버튼으로 마무리
+            _pending = true;
+            OnSelectionChanged?.Invoke();
+            return true;
+        }
+
+        public bool HasPending => _pending && _ghost != null;
+        public string PendingItemId => HasPending ? _dragItem : null;
+
+        public void RotatePending()
+        {
+            if (!HasPending) return;
+            RotateNext();
+            _ghost.transform.localRotation = Quaternion.Euler(0, PlaceRotation, 0);
+        }
+
+        public void CancelPending()
+        {
+            CancelDrag();
+            OnSelectionChanged?.Invoke();
+        }
+
+        public void ConfirmPending()
+        {
+            if (!HasPending) return;
+            if (!_dragValid) { OnMessage?.Invoke("여기에는 놓을 수 없어요. 다른 곳을 탭해 옮겨보세요"); return; }
+            string item = _dragItem; float x = _dragX, z = _dragZ;
+            CancelDrag();
             if (WorldEditor.TryPlace(_data, _worldId, item, x, z, PlaceRotation, out var placement))
             {
                 Spawn(placement);
                 OnChanged?.Invoke();
-                return true;
             }
-            OnMessage?.Invoke("가방에 이 아이템이 없어요. 먼저 제작해주세요");
-            return false;
+            else
+            {
+                OnMessage?.Invoke("가방에 이 아이템이 없어요. 먼저 제작해주세요");
+                OnSelectionChanged?.Invoke();
+            }
+        }
+
+        // ================= 놓인 물건 선택 =================
+        private PlacedItemTag _selected;
+        private SpriteRenderer _selectRing;
+
+        public bool HasSelection => _selected != null;
+        public string SelectedPlacedItemId => _selected != null ? _selected.Placement.itemId : null;
+
+        private void Select(PlacedItemTag tag)
+        {
+            _selected = tag;
+            if (_selectRing == null)
+            {
+                var go = new GameObject("SelectRing");
+                go.transform.SetParent(_itemsRoot, false);
+                _selectRing = go.AddComponent<SpriteRenderer>();
+                _selectRing.sprite = UI.UIFactory.GlowSprite;
+                _selectRing.color = new Color(1f, 0.85f, 0.45f, 0.75f);
+                go.transform.localRotation = Quaternion.Euler(90f, 0, 0);
+            }
+            var b = new Bounds(tag.transform.position, Vector3.zero);
+            foreach (var r in tag.GetComponentsInChildren<Renderer>()) b.Encapsulate(r.bounds);
+            float size = Mathf.Clamp(Mathf.Max(b.size.x, b.size.z) * 1.6f, 0.8f, 5f);
+            _selectRing.gameObject.SetActive(true);
+            _selectRing.transform.position = tag.transform.position + Vector3.up * 0.06f;
+            _selectRing.transform.localScale = Vector3.one * size / 1.28f;
+            OnSelectionChanged?.Invoke();
+        }
+
+        public void Deselect()
+        {
+            bool had = _selected != null;
+            _selected = null;
+            if (_selectRing != null) _selectRing.gameObject.SetActive(false);
+            if (had) OnSelectionChanged?.Invoke();
+        }
+
+        public void RotateSelected()
+        {
+            if (_selected == null) return;
+            var p = _selected.Placement;
+            p.rotY = (p.rotY + 45f) % 360f;
+            _selected.transform.localEulerAngles = new Vector3(0, p.rotY, 0);
+            OnChanged?.Invoke();
+        }
+
+        public void RemoveSelected()
+        {
+            if (_selected == null) return;
+            var tag = _selected;
+            Deselect();
+            if (WorldEditor.TryRemove(_data, _worldId, tag.Placement))
+            {
+                _spawned.Remove(tag.gameObject);
+                Destroy(tag.gameObject);
+                OnMessage?.Invoke($"{CraftingDatabase.DisplayName(tag.Placement.itemId)}을(를) 가방에 넣었어요");
+                OnChanged?.Invoke();
+            }
         }
 
         public void CancelDrag()
@@ -299,7 +406,7 @@ namespace DreamCraft.World
             if (_ghost != null) Destroy(_ghost);
             foreach (var m in _ghostMats) if (m != null) Destroy(m);
             _ghostMats.Clear(); _ghostBase.Clear();
-            _ghost = null; _dragItem = null; _dragValid = false;
+            _ghost = null; _dragItem = null; _dragValid = false; _pending = false;
         }
 
         /// <summary>화면 좌표 → 섬 위 위치 (0.5칸 단위). onItem: 이미 놓인 물건 위인지</summary>
@@ -318,7 +425,7 @@ namespace DreamCraft.World
         private void Update()
         {
             // 안전장치: 끄는 도중 손을 뗐는데 끝 신호를 못 받았으면 정리
-            if (_ghost != null && !Input.GetMouseButton(0) && Input.touchCount == 0 && Time.unscaledTime - _lastDragTime > 0.5f) CancelDrag();
+            if (_ghost != null && !_pending && !Input.GetMouseButton(0) && Input.touchCount == 0 && Time.unscaledTime - _lastDragTime > 0.5f) CancelDrag();
         }
     }
 }

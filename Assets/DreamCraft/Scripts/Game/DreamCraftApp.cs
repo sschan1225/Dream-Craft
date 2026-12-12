@@ -58,6 +58,7 @@ namespace DreamCraft.Game
             World.Init(Data, ThemeIds.Forest, cam);
             World.OnChanged = () => { Save(); NotifyChanged(); };
             World.OnMessage = ShowToast;
+            World.OnSelectionChanged = NotifyChanged;
 
             _ui = gameObject.AddComponent<AppUI>();
             _ui.Init(this);
@@ -208,6 +209,7 @@ namespace DreamCraft.Game
             World.Init(Data, ThemeIds.Forest, Camera.main);
             World.OnChanged = () => { Save(); NotifyChanged(); };
             World.OnMessage = ShowToast;
+            World.OnSelectionChanged = NotifyChanged;
             Save(); NotifyChanged();
             ShowToast("데이터를 초기화했어요");
         }

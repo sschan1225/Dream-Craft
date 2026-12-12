@@ -353,7 +353,12 @@ namespace DreamCraft.UI
         private void SwitchTab(Tab t)
         {
             _tab = t;
-            if (t != Tab.World) _app.World.SetMode(ForestWorldView.Mode.View);
+            if (t != Tab.World)
+            {
+                _app.World.SetMode(ForestWorldView.Mode.View);
+                if (_app.World.HasPending) _app.World.CancelPending();
+                _app.World.Deselect();
+            }
             RefreshAll();
         }
 
@@ -924,19 +929,38 @@ namespace DreamCraft.UI
             var world = _app.World;
             var d = _app.Data;
 
-            switch (world.CurrentMode)
+            if (world.HasPending)
+                _worldHint.text = $"{CraftingDatabase.DisplayName(world.PendingItemId)} · 다른 곳을 탭하면 옮겨져요";
+            else if (world.HasSelection)
+                _worldHint.text = $"{CraftingDatabase.DisplayName(world.SelectedPlacedItemId)}을(를) 골랐어요";
+            else
+                _worldHint.text = HasAnyItem(d) ? "가방의 아이템을 섬 위로 끌어다 놓아요" : "드래그로 돌려보고, 두 손가락으로 확대해요";
+
+            // 배치 대기 / 물건 선택 중이면 가방 대신 버튼을 보여줘요
+            if (world.HasPending || world.HasSelection)
             {
-                case ForestWorldView.Mode.Place:
-                    _worldHint.text = $"{CraftingDatabase.DisplayName(world.SelectedItemId)} · 땅을 탭해서 놓아요  ({world.PlaceRotation:0}°)";
-                    break;
-                case ForestWorldView.Mode.Remove:
-                    _worldHint.text = "치우고 싶은 물건을 탭하면 가방으로 돌아가요";
-                    break;
-                default:
-                    _worldHint.text = d.items.Count > 0 && HasAnyItem(d)
-                        ? "가방의 아이템을 섬 위로 끌어다 놓아요"
-                        : "드래그로 돌려보고, 두 손가락으로 확대해요";
-                    break;
+                bool pending = world.HasPending;
+                string name = CraftingDatabase.DisplayName(pending ? world.PendingItemId : world.SelectedPlacedItemId);
+                var ch = F.HRow(t, 50, 0, false);
+                F.Size(F.Label(ch.transform, name, 34, F.TextPrimary, TextAnchor.MiddleLeft, W.Bold), -1, 500);
+                F.Spacer(ch.transform);
+                F.Size(F.Label(ch.transform, F.Spaced(pending ? "PLACING" : "SELECTED"), 22, F.Gold, TextAnchor.MiddleRight, W.Semi), -1, 300);
+                var row = F.HRow(t, 110, 14);
+                if (pending)
+                {
+                    F.Button(row.transform, "돌리기", world.RotatePending, F.ButtonStyle.Glass, 32, F.PillRadius);
+                    var cancel = F.Button(row.transform, "취소", world.CancelPending, F.ButtonStyle.Glass, 32, F.PillRadius);
+                    cancel.GetComponentInChildren<Text>().color = F.Rose;
+                    F.Button(row.transform, "배치 확정", world.ConfirmPending, F.ButtonStyle.Primary, 32, F.PillRadius);
+                }
+                else
+                {
+                    F.Button(row.transform, "돌리기", world.RotateSelected, F.ButtonStyle.Glass, 32, F.PillRadius);
+                    var rm = F.Button(row.transform, "가방에 넣기", world.RemoveSelected, F.ButtonStyle.Glass, 32, F.PillRadius);
+                    rm.GetComponentInChildren<Text>().color = F.Rose;
+                    F.Button(row.transform, "완료", world.Deselect, F.ButtonStyle.Primary, 32, F.PillRadius);
+                }
+                return;
             }
 
             var head = F.HRow(t, 50, 0, false);
@@ -971,13 +995,6 @@ namespace DreamCraft.UI
                 F.Size(F.Label(t, "가방이 비었어요. 제작 탭에서 만들어 보세요", 30, F.TextMuted, TextAnchor.MiddleCenter), 100);
             }
 
-            var tools = F.HRow(t, 96, 14);
-            bool removing = world.CurrentMode == ForestWorldView.Mode.Remove;
-            F.Button(tools.transform, "돌리기", () => { world.RotateNext(); RefreshAll(); }, F.ButtonStyle.Glass, 30, F.PillRadius);
-            var rm = F.Button(tools.transform, "치우기", () => { world.SetMode(ForestWorldView.Mode.Remove); RefreshAll(); },
-                removing ? F.ButtonStyle.Danger : F.ButtonStyle.Glass, 30, F.PillRadius);
-            F.Button(tools.transform, "구경하기", () => { world.SetMode(ForestWorldView.Mode.View); RefreshAll(); },
-                world.CurrentMode == ForestWorldView.Mode.View ? F.ButtonStyle.Primary : F.ButtonStyle.Glass, 30, F.PillRadius);
         }
 
         /// <summary>끄는 손가락이 UI(가방, 탭 바) 위에 있는지 → 그 위에선 놓지 않음</summary>
