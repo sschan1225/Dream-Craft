@@ -76,6 +76,7 @@ namespace DreamCraft.UI
         internal static Button IconButton(Transform parent, string icon, UnityEngine.Events.UnityAction onClick, float size = 104)
         {
             var bg = F.Circle(parent, "Btn:" + icon, F.WithAlpha(F.Navy, 0.75f), size);
+            bg.raycastTarget = true; // Circle은 기본으로 터치를 안 받아서 켜줘야 눌려요
             var ring = F.Panel(bg.transform, "Ring", F.GlassBorder);
             ring.sprite = F.RingSprite; ring.raycastTarget = false;
             F.Stretch(ring.rectTransform);
