@@ -194,7 +194,7 @@ namespace DreamCraft.World
                 case "horse": return "Animals/Horse_001";
                 case "penguin": return "Animals/Pinguin_001";
                 case "chicken": return "Animals/Chicken_001";
-                default: return null; // 판다는 아직 무료 모델이 없어서 코드 모델
+                default: return null;
             }
         }
 
@@ -322,7 +322,7 @@ namespace DreamCraft.World
             var rigged = TryBuildRiggedAnimal(itemId);
             if (rigged != null) return rigged;
 
-            if (itemId != "panda" && itemId != "tiger")
+            if (itemId != "tiger")
             {
                 var fromAsset = TryBuildFromAsset(itemId, variant);
                 if (fromAsset != null) return fromAsset;
@@ -363,23 +363,6 @@ namespace DreamCraft.World
                     Part(root, PrimitiveType.Sphere, Flame, new Vector3(0, 1.0f, 0), new Vector3(0.2f, 0.28f, 0.2f));
                     AddTorchLight(root, new Vector3(0, 1.1f, 0));
                     break;
-                case "panda":
-                {
-                    var body = Group(root, "Body", Vector3.zero);
-                    Part(body, PrimitiveType.Sphere, White, new Vector3(0, 0.4f, 0), new Vector3(0.7f, 0.65f, 0.6f));
-                    Part(body, PrimitiveType.Sphere, Black, new Vector3(0, 0.3f, 0), new Vector3(0.72f, 0.3f, 0.62f));
-                    var head = Group(body, "Head", new Vector3(0, 0.85f, 0.1f));
-                    Part(head, PrimitiveType.Sphere, White, Vector3.zero, new Vector3(0.5f, 0.45f, 0.45f));
-                    Part(head, PrimitiveType.Sphere, Black, new Vector3(-0.18f, 0.2f, 0), new Vector3(0.15f, 0.15f, 0.1f));
-                    Part(head, PrimitiveType.Sphere, Black, new Vector3(0.18f, 0.2f, 0), new Vector3(0.15f, 0.15f, 0.1f));
-                    Part(head, PrimitiveType.Sphere, Black, new Vector3(-0.1f, 0.03f, 0.2f), new Vector3(0.11f, 0.13f, 0.06f));
-                    Part(head, PrimitiveType.Sphere, Black, new Vector3(0.1f, 0.03f, 0.2f), new Vector3(0.11f, 0.13f, 0.06f));
-                    var e1 = Part(head, PrimitiveType.Sphere, White, new Vector3(-0.1f, 0.04f, 0.23f), new Vector3(0.04f, 0.05f, 0.02f));
-                    var e2 = Part(head, PrimitiveType.Sphere, White, new Vector3(0.1f, 0.04f, 0.23f), new Vector3(0.04f, 0.05f, 0.02f));
-                    var anim = root.AddComponent<AnimalSleep>();
-                    anim.Setup(body, head, new[] { e1.transform, e2.transform }, null, bodyDrop: 0.12f, headDrop: 0.12f, zzzHeight: 1.25f);
-                    break;
-                }
                 case "tiger":
                 {
                     var body = Group(root, "Body", Vector3.zero);

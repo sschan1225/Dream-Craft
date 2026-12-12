@@ -97,10 +97,11 @@ namespace DreamCraft.Core
 
                 string visitor = RewardCalculator.Visitor(HasTotemPlaced(), day);
                 _data.visitorItemId = visitor;
+                Mailbox.SendStreakReward(_data, _data.streak, day); // 연속 보상은 우편함으로
                 _data.rewardBoxes.Add(new PendingReward
                 {
                     day = day,
-                    materials = Merge(RewardCalculator.Calculate(end - start, day), RewardCalculator.StreakMaterials(_data.streak, day)),
+                    materials = RewardCalculator.Calculate(end - start, day),
                     items = Merge(RewardCalculator.BoxItems(end - start, day), RewardCalculator.BonusItems(_data.streak, day)),
                     streak = _data.streak,
                     visitorItemId = visitor,

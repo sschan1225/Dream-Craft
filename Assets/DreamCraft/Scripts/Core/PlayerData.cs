@@ -49,6 +49,18 @@ namespace DreamCraft.Core
         public bool HasValue => !string.IsNullOrEmpty(day);
     }
 
+    /// <summary>기본 설정 (소리, 진동, 알림, 언어)</summary>
+    [Serializable]
+    public class GameSettings
+    {
+        public bool sfx = true;          // 효과음
+        public bool music = true;        // 배경 음악
+        public float volume = 0.8f;      // 전체 음량 0~1
+        public bool vibration = true;    // 진동
+        public bool bedtimeReminder = true; // 잠들기 30분 전 알림
+        public string language = "ko";   // "ko" / "en" (영어는 준비 중)
+    }
+
     [Serializable]
     public class SleepLogEntry
     {
@@ -85,8 +97,15 @@ namespace DreamCraft.Core
         public int streak;
         public string lastSuccessDay = "";
 
-        // 처음 접속 선물 (동물 하나 무료). 받았으면 true
+        // 처음 접속 선물 (동물 하나 무료). 보냈으면 true
         public bool starterGiven;
+
+        // 우편함 (연속 보상, 환영 선물 …)
+        public List<MailItem> mail = new List<MailItem>();
+        public int mailSerial;
+
+        // 설정
+        public GameSettings settings = new GameSettings();
 
         // 꿈 토템으로 놀러 온 동물 (다음 잠금이 시작되면 돌아감)
         public string visitorItemId = "";
@@ -130,14 +149,20 @@ namespace DreamCraft.Core
             pendingReward.items ??= new List<CountEntry>();
             pendingReward.visitorItemId ??= "";
             rewardBoxes ??= new List<PendingReward>();
+            mail ??= new List<MailItem>();
+            mail.RemoveAll(m => m == null);
+            foreach (var m in mail) { m.materials ??= new List<CountEntry>(); m.items ??= new List<CountEntry>(); }
+            RemoveRetiredItems();
+            settings ??= new GameSettings();
+            settings.language ??= "ko";
             if (pendingReward.HasValue) { rewardBoxes.Insert(0, pendingReward); pendingReward = new PendingReward(); }
             rewardBoxes.RemoveAll(b => b == null || !b.HasValue);
             foreach (var b in rewardBoxes) { b.materials ??= new List<CountEntry>(); b.items ??= new List<CountEntry>(); b.visitorItemId ??= ""; }
             if (GetWorld(ThemeIds.Forest) == null) worlds.Add(new WorldSave { worldId = ThemeIds.Forest });
         }
 
-        /// <summary>처음 접속했을 때 동물 하나를 무료로 줘요 (무작위). 이미 줬으면 빈 문자열.</summary>
-        public string GiveStarterAnimal(int seed)
+        /// <summary>처음 접속했을 때 동물 하나를 무료로 우편함에 보내요 (무작위). 이미 보냈으면 빈 문자열.</summary>
+        public string GiveStarterAnimal(int seed, string day = "")
         {
             if (starterGiven) return "";
             var pool = new List<string>();
@@ -145,8 +170,43 @@ namespace DreamCraft.Core
             starterGiven = true;
             if (pool.Count == 0) return "";
             var id = pool[new Random(seed).Next(pool.Count)];
-            Inventory.Add(items, id, 1);
+            var gift = new List<CountEntry>();
+            Inventory.Add(gift, id, 1);
+            Mailbox.Send(this, MailKinds.Welcome, "환영 선물", $"Dream Craft에 온 걸 환영해요! 첫 친구 {CraftingDatabase.DisplayName(id)}를 보내드려요.", day, null, gift);
             return id;
+        }
+
+        /// <summary>더 이상 없는 아이템(판다) 정리: 가방/섬/우편/상자에서 빼고, 가진 만큼 만들 때 쓴 재료를 돌려줘요.</summary>
+        public static readonly string[] RetiredItems = { "panda" };
+        private static readonly CountEntry[] PandaRefund =
+        {
+            new CountEntry { id = MaterialIds.Leaf, count = 5 }, new CountEntry { id = MaterialIds.Wood, count = 2 }, new CountEntry { id = MaterialIds.Soul, count = 1 },
+        };
+
+        private void RemoveRetiredItems()
+        {
+            foreach (var id in RetiredItems)
+            {
+                int owned = Inventory.Get(items, id);
+                items.RemoveAll(e => e.id == id);
+                foreach (var w in worlds)
+                {
+                    if (w.placements == null) continue;
+                    owned += w.placements.RemoveAll(p => p.itemId == id);
+                }
+                foreach (var b in rewardBoxes) owned += RemoveAll(b.items, id);
+                foreach (var m in mail) owned += RemoveAll(m.items, id);
+                if (visitorItemId == id) visitorItemId = "";
+                for (int i = 0; i < owned; i++) foreach (var c in PandaRefund) Inventory.Add(materials, c.id, c.count);
+            }
+        }
+
+        private static int RemoveAll(List<CountEntry> list, string id)
+        {
+            if (list == null) return 0;
+            int n = Inventory.Get(list, id);
+            list.RemoveAll(e => e.id == id);
+            return n;
         }
 
         public WorldSave GetWorld(string worldId)

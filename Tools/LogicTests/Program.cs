@@ -132,8 +132,9 @@ internal static class Program
         {
             var newbie = PlayerData.CreateNew(T(12, 12));
             var gift = newbie.GiveStarterAnimal(42);
-            Check(CraftingDatabase.IsAnimal(gift) && Inventory.Get(newbie.items, gift) == 1, "starter animal given");
-            Check(newbie.GiveStarterAnimal(43) == "" && Total(newbie.items) == 1, "starter only once");
+            Check(CraftingDatabase.IsAnimal(gift) && newbie.mail.Count == 1 && Total(newbie.items) == 0, "starter animal arrives in mailbox");
+            Check(newbie.GiveStarterAnimal(43) == "" && newbie.mail.Count == 1, "starter only once");
+            Check(Mailbox.Claim(newbie, newbie.mail[0].id) && Inventory.Get(newbie.items, gift) == 1 && newbie.mail.Count == 0, "claim welcome mail -> bag");
             Check(CraftingDatabase.Find(SpecialItems.WhiteTiger) != null && CraftingDatabase.IsAnimal(SpecialItems.WhiteTiger), "white tiger is a special animal");
         }
         Check(Total(RewardCalculator.Calculate(TimeSpan.FromHours(4.9), "x")) == 0, "<5h nothing");
@@ -153,10 +154,10 @@ internal static class Program
         Check(Total(RewardCalculator.StreakMaterials(3, "a")) == 3 && Inventory.Get(RewardCalculator.StreakMaterials(3, "a"), MaterialIds.Soul) == 0, "streak 3: +3 materials");
         Check(Total(RewardCalculator.StreakMaterials(10, "a")) == 3, "streak 10: +3 materials (cycle)");
         Check(RewardCalculator.StreakMaterials(5, "a").Count == 0, "streak 5: nothing extra");
-        Check(RewardCalculator.BonusItems(30, "a")[0].id == SpecialItems.MoonLantern, "streak 30: lantern");
+        Check(RewardCalculator.StreakItems(30)[0].id == SpecialItems.MoonLantern && RewardCalculator.StreakItems(29).Count == 0, "streak 30: lantern");
         bool allAnimalsNeedSoul = true;
         foreach (var r in CraftingDatabase.All)
-            if (r.ItemId == "panda" || r.ItemId == "tiger" || r.ItemId == "horse") allAnimalsNeedSoul &= CraftingDatabase.IsAnimal(r);
+            if (r.ItemId == "deer" || r.ItemId == "tiger" || r.ItemId == "horse") allAnimalsNeedSoul &= CraftingDatabase.IsAnimal(r);
         Check(allAnimalsNeedSoul, "animals need soul");
         int bonusHits = 0;
         for (int i = 0; i < 2000; i++) if (RewardCalculator.BonusItems(1, "day" + i).Count > 0) bonusHits++;
@@ -202,6 +203,35 @@ internal static class Program
             old.pendingReward = new PendingReward { day = "2026-12-05" };
             old.Sanitize();
             Check(old.rewardBoxes.Count == 1 && !old.pendingReward.HasValue, "migrate old pending reward");
+        }
+
+        // --- 판다 정리 (꾸미기 아이템에서 빠짐) ---
+        {
+            var pd = PlayerData.CreateNew(T(1, 12));
+            Inventory.Add(pd.items, "panda", 1);
+            pd.worlds[0].placements.Add(new Placement { itemId = "panda", x = 1, z = 1 });
+            pd.worlds[0].placements.Add(new Placement { itemId = "rock", x = 2, z = 2 });
+            int soul0 = Inventory.Get(pd.materials, MaterialIds.Soul);
+            pd.Sanitize();
+            Check(Inventory.Get(pd.items, "panda") == 0 && pd.worlds[0].placements.Count == 1, "panda removed from bag and island");
+            Check(Inventory.Get(pd.materials, MaterialIds.Soul) == soul0 + 2, "panda materials refunded (x2)");
+            Check(CraftingDatabase.Find("panda") == null, "no panda recipe");
+        }
+
+        // --- 연속 보상은 우편함으로 ---
+        {
+            var md = PlayerData.CreateNew(T(1, 12));
+            var mctl = new SleepController(md);
+            for (int day = 1; day <= 7; day++) { mctl.Tick(T(day, 23, 30)); mctl.Tick(T(day + 1, 7, 30)); }
+            Check(md.streak == 7, "7-day streak");
+            Check(md.mail.Count == 2, $"mail: day 3 + day 7 ({md.mail.Count})");
+            Check(md.mail[0].title == "7일 연속 보상" && Inventory.Get(md.mail[0].materials, MaterialIds.Soul) == 1, "day 7 mail has soul (newest first)");
+            Check(Total(md.mail[1].materials) == 3, "day 3 mail has 3 materials");
+            int soulBefore = Inventory.Get(md.materials, MaterialIds.Soul);
+            Check(Mailbox.ClaimAll(md) == 2 && md.mail.Count == 0 && Inventory.Get(md.materials, MaterialIds.Soul) == soulBefore + 1, "claim all mail");
+            bool boxHasStreakSoul = false;
+            foreach (var b in md.rewardBoxes) if (b.day == "2026-12-08" && Inventory.Get(b.materials, MaterialIds.Soul) > 1) boxHasStreakSoul = true;
+            Check(!boxHasStreakSoul, "streak soul not in box");
         }
 
         Console.WriteLine($"passed {_passed}, failed {_failed}");

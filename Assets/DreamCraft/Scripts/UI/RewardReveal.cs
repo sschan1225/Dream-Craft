@@ -57,7 +57,7 @@ namespace DreamCraft.UI
             {
                 var p = boxes[i];
                 foreach (var m in p.materials)
-                    Add(m.id, m.count, false, m.id == MaterialIds.Soul && p.streak > 0 && p.streak % RewardCalculator.StreakSoulDay == 0 ? $"{p.streak}일 연속" : null);
+                    Add(m.id, m.count, false, m.id == MaterialIds.Soul ? "RARE" : m.id == MaterialIds.Moonshard ? "RARE" : null);
                 streak = p.streak;
                 if (!string.IsNullOrEmpty(p.visitorItemId)) visitor = p.visitorItemId;
             }
@@ -298,7 +298,7 @@ namespace DreamCraft.UI
                 var chip = F.MakeRounded(F.Panel(focus, "Badge", F.WithAlpha(F.Gold, 0.12f)), 26f);
                 F.AddOutline(chip, 26f, F.WithAlpha(F.Gold, 0.8f));
                 F.Anchor(chip.rectTransform, new Vector2(0.5f, 1f), new Vector2(240, 54), new Vector2(0, 40));
-                var bt = F.Label(chip.transform, e.Badge.StartsWith("LEGEND") || e.Badge == "BONUS" ? F.Spaced(e.Badge) : e.Badge, 24, F.Gold, TextAnchor.MiddleCenter, W.Semi);
+                var bt = F.Label(chip.transform, e.Badge == "LEGENDARY" || e.Badge == "BONUS" || e.Badge == "RARE" ? F.Spaced(e.Badge) : e.Badge, 24, F.Gold, TextAnchor.MiddleCenter, W.Semi);
                 F.Stretch(bt.rectTransform);
             }
 

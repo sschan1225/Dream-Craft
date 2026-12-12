@@ -99,6 +99,7 @@ namespace DreamCraft.UI
             _craftScreen = _craftContent.GetComponentInParent<ScrollRect>().gameObject;
             BuildWorldScreen(screens);
             BuildTabBar(safe);
+            BuildTopButtons(safe);
 
             BuildLockScreen();
             BuildToast();
@@ -130,6 +131,40 @@ namespace DreamCraft.UI
             }
         }
 
+        private GameObject _mailBadge;
+        private Text _mailBadgeText;
+
+        /// <summary>오른쪽 위: 우편함 + 설정 (모든 탭에서 보임)</summary>
+        private void BuildTopButtons(Transform safe)
+        {
+            var row = F.Rect(safe, "TopButtons");
+            F.Anchor(row, new Vector2(1f, 1f), new Vector2(228, 104), new Vector2(-Side + 6, -44));
+            row.pivot = new Vector2(1f, 1f);
+            row.anchoredPosition = new Vector2(-Side + 6, -44);
+            var h = row.gameObject.AddComponent<HorizontalLayoutGroup>();
+            h.spacing = 20; h.childAlignment = TextAnchor.MiddleRight;
+            h.childControlWidth = h.childControlHeight = false;
+            h.childForceExpandWidth = h.childForceExpandHeight = false;
+
+            var mail = Sheet.IconButton(row, "ui_mail", () => MailboxSheet.Show(transform, _app));
+            var badge = F.Circle(mail.transform, "Badge", F.Gold, 40);
+            F.Anchor(badge.rectTransform, new Vector2(1f, 1f), new Vector2(40, 40), new Vector2(6, 6));
+            badge.rectTransform.pivot = new Vector2(1f, 1f);
+            badge.raycastTarget = false;
+            _mailBadgeText = F.Label(badge.transform, "", 24, F.TextOnGold, TextAnchor.MiddleCenter, W.Bold);
+            F.Stretch(_mailBadgeText.rectTransform);
+            _mailBadge = badge.gameObject;
+
+            Sheet.IconButton(row, "ui_settings", () => SettingsSheet.Show(transform, _app));
+        }
+
+        private void RefreshTopButtons()
+        {
+            int n = _app.Data.mail.Count;
+            _mailBadge.SetActive(n > 0);
+            _mailBadgeText.text = n > 9 ? "9+" : n.ToString();
+        }
+
         private void BuildWorldScreen(Transform parent)
         {
             var root = F.Stretch(F.Rect(parent, "WorldScreen"));
@@ -137,7 +172,10 @@ namespace DreamCraft.UI
 
             var hint = F.MakeRounded(F.Panel(root, "Hint", F.WithAlpha(F.Navy, 0.78f)), F.PillRadius);
             F.AddOutline(hint, 50f);
-            F.Anchor(hint.rectTransform, new Vector2(0.5f, 1f), new Vector2(1080 - Side * 2, 104), new Vector2(0, -30));
+            // 오른쪽 위 우편함/설정 버튼 자리를 비워둠
+            F.Anchor(hint.rectTransform, new Vector2(0f, 1f), new Vector2(1080 - Side * 2 - 250, 104), new Vector2(Side, -44));
+            hint.rectTransform.pivot = new Vector2(0f, 1f);
+            hint.rectTransform.anchoredPosition = new Vector2(Side, -44);
             _worldHint = F.Label(hint.transform, "", 32, F.TextPrimary, TextAnchor.MiddleCenter);
             F.Stretch(_worldHint.rectTransform, 30, 30, 0, 0);
 
@@ -380,6 +418,7 @@ namespace DreamCraft.UI
             _worldScreen.SetActive(_tab == Tab.World);
             _app.World.Controls.InputEnabled = _tab == Tab.World && !locked;
             _menuBackground.SetActive(_tab != Tab.World);
+            RefreshTopButtons();
             for (int i = 0; i < _tabs.Count; i++)
             {
                 bool on = i == (int)_tab;
@@ -457,14 +496,13 @@ namespace DreamCraft.UI
             var d = _app.Data;
             var now = GameClock.Now;
 
-            // 머리: 로고 + 날짜
+            // 머리: 로고 (오른쪽 위는 우편함/설정 버튼 자리)
             var head = F.HRow(c, 90, 0, false);
             F.Size(F.Label(head.transform, "Dream Craft", 56, F.TextPrimary, TextAnchor.MiddleLeft, W.Logo), -1, 500);
-            F.Spacer(head.transform);
-            string[] days = { "일", "월", "화", "수", "목", "금", "토" };
-            F.Size(F.Label(head.transform, $"{now.Month}월 {now.Day}일 {days[(int)now.DayOfWeek]}요일", 30, F.TextMuted, TextAnchor.MiddleRight), -1, 360);
 
             F.Size(F.Rect(c, "Gap"), 20);
+            string[] days = { "일", "월", "화", "수", "목", "금", "토" };
+            F.Size(F.Label(c, $"{now.Month}월 {now.Day}일 {days[(int)now.DayOfWeek]}요일", 30, F.TextMuted, TextAnchor.MiddleLeft), 40);
             F.Size(F.Label(c, Greeting(now), 76, F.TextPrimary, TextAnchor.MiddleLeft, W.Bold), 100);
             _statusText = F.Label(c, "", 34, F.TextSecondary);
             F.Size(_statusText, 50);
@@ -743,7 +781,7 @@ namespace DreamCraft.UI
             Switch(card.transform, d.scheduleEnabled, () => _app.SetScheduleEnabled(!d.scheduleEnabled));
         }
 
-        private static void Switch(Transform parent, bool on, UnityEngine.Events.UnityAction onClick)
+        internal static void Switch(Transform parent, bool on, UnityEngine.Events.UnityAction onClick)
         {
             var track = F.MakeRounded(F.Panel(parent, "Switch", on ? F.Lavender : new Color(1, 1, 1, 0.14f)), 44f);
             F.Size(track, 84, 148);
@@ -889,8 +927,11 @@ namespace DreamCraft.UI
             var mats = F.HRow(c, 64, 14, false);
             foreach (var id in MaterialIds.All) MaterialChip(mats.transform, id, Inventory.Get(d.materials, id), false);
 
-            // 분류 (전체 / 자연 / 동물)
+            // 검색
             F.Size(F.Rect(c, "Gap"), 6);
+            SearchBar(c);
+
+            // 분류 (전체 / 자연 / 동물)
             var seg = F.MakeRounded(F.Panel(c, "Segment", new Color(1, 1, 1, 0.06f)), F.PillRadius);
             F.AddOutline(seg, 50f);
             F.Size(seg, 100);
@@ -906,6 +947,35 @@ namespace DreamCraft.UI
                 b.GetComponentInChildren<Text>().color = on ? Color.white : F.TextSecondary;
             }
 
+            // 검색 결과 (검색어가 바뀌면 이 부분만 다시 그려요 → 입력 중 키보드가 닫히지 않게)
+            _craftResults = F.Rect(c, "Results");
+            var rv = F.VList(_craftResults, 30);
+            rv.childControlHeight = true;
+            _craftResults.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            BuildCraftResults();
+        }
+
+        private string _search = "";
+        private RectTransform _craftResults;
+
+        private bool MatchesSearch(Recipe r)
+        {
+            var q = (_search ?? "").Trim();
+            if (q.Length == 0) return true;
+            if (r.DisplayName.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            foreach (var e in r.Cost) if (MaterialIds.DisplayName(e.id).IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0) return true; // "영혼"으로 찾으면 영혼이 드는 것
+            if ((q == "동물" && CraftingDatabase.IsAnimal(r.ItemId)) || (q == "자연" && !CraftingDatabase.IsAnimal(r.ItemId) && r.Cost.Length > 0)) return true;
+            return false;
+        }
+
+        private void BuildCraftResults()
+        {
+            var c = _craftResults;
+            if (c == null) return;
+            F.Clear(c);
+            var d = _app.Data;
+            int shown = 0;
+
             // 2열 카드
             var grid = F.Rect(c, "Grid");
             var g = grid.gameObject.AddComponent<GridLayoutGroup>();
@@ -918,18 +988,79 @@ namespace DreamCraft.UI
                 bool animal = CraftingDatabase.IsAnimal(r);
                 if (_filter == CraftFilter.Nature && animal) continue;
                 if (_filter == CraftFilter.Animal && !animal) continue;
+                if (!MatchesSearch(r)) continue;
                 CraftCard(grid, d, r);
+                shown++;
             }
+            if (shown == 0) Destroy(grid.gameObject);
 
             // 특별 아이템 (제작 불가: 유료 / 잠으로만)
             if (_filter != CraftFilter.Nature)
             {
-                SectionTitle(c, "특별 아이템", "SPECIAL");
-                SpecialCard(c, d, SpecialItems.Totem, "섬에 두면 잠금에 성공한 아침, 동물이 놀러 올 수 있어요",
-                    $"구매 · {_app.Purchases.PriceText(SpecialItems.Totem)}", () => _app.Buy(SpecialItems.Totem));
-                SpecialCard(c, d, SpecialItems.MoonLantern, "30일 연속으로 잠금을 지키면 받을 수 있어요", null, null);
-                SpecialCard(c, d, SpecialItems.WhiteTiger, "재료 상자에서 아주 드물게(0.005%) 나오는 전설 동물이에요", null, null, "LEGENDARY");
+                var specials = new System.Collections.Generic.List<(string id, string desc, string btn, UnityEngine.Events.UnityAction buy, string tag)>
+                {
+                    (SpecialItems.Totem, "섬에 두면 잠금에 성공한 아침, 동물이 놀러 올 수 있어요",
+                        $"구매 · {_app.Purchases.PriceText(SpecialItems.Totem)}", () => _app.Buy(SpecialItems.Totem), "SLEEP ONLY"),
+                    (SpecialItems.MoonLantern, "30일 연속으로 잠금을 지키면 받을 수 있어요", null, null, "SLEEP ONLY"),
+                    (SpecialItems.WhiteTiger, "재료 상자에서 아주 드물게(0.005%) 나오는 전설 동물이에요", null, null, "LEGENDARY"),
+                };
+                specials.RemoveAll(x => !MatchesSearch(CraftingDatabase.Find(x.id)));
+                if (specials.Count > 0) SectionTitle(c, "특별 아이템", "SPECIAL");
+                foreach (var x in specials) { SpecialCard(c, d, x.id, x.desc, x.btn, x.buy, x.tag); shown++; }
             }
+
+            if (shown == 0)
+            {
+                F.Size(F.Rect(c, "Gap"), 60);
+                F.Size(F.Label(c, $"'{_search.Trim()}'에 맞는 아이템이 없어요", 34, F.TextSecondary, TextAnchor.MiddleCenter, W.Semi), 60);
+                F.Size(F.Label(c, "이름이나 재료 이름으로 찾아보세요 (예: 사슴, 영혼)", 28, F.TextMuted, TextAnchor.MiddleCenter), 50);
+            }
+        }
+
+        /// <summary>제작 탭 검색창: 이름 또는 재료 이름으로 찾기</summary>
+        private void SearchBar(Transform c)
+        {
+            var box = F.MakeRounded(F.Panel(c, "Search", new Color(1, 1, 1, 0.06f)), F.PillRadius);
+            F.AddOutline(box, F.PillRadius);
+            F.Size(box, 104);
+            var icon = F.Panel(box.transform, "Icon", F.TextMuted);
+            icon.sprite = F.ResSprite("Icons/ui_search"); icon.preserveAspect = true; icon.raycastTarget = false;
+            F.Anchor(icon.rectTransform, new Vector2(0f, 0.5f), new Vector2(48, 48), new Vector2(40, 0));
+            icon.rectTransform.pivot = new Vector2(0f, 0.5f);
+
+            var textRt = F.Rect(box.transform, "Text");
+            F.Stretch(textRt, 110, 110, 0, 0);
+            var text = textRt.gameObject.AddComponent<Text>();
+            text.font = F.FontFor(W.Regular); text.fontSize = 34; text.color = F.TextPrimary;
+            text.alignment = TextAnchor.MiddleLeft; text.supportRichText = false;
+            var phRt = F.Rect(box.transform, "Placeholder");
+            F.Stretch(phRt, 110, 110, 0, 0);
+            var ph = phRt.gameObject.AddComponent<Text>();
+            ph.font = F.FontFor(W.Regular); ph.fontSize = 34; ph.color = F.WithAlpha(F.TextMuted, 0.8f);
+            ph.alignment = TextAnchor.MiddleLeft; ph.text = "아이템 또는 재료 이름으로 검색";
+
+            var input = box.gameObject.AddComponent<InputField>();
+            input.textComponent = text;
+            input.placeholder = ph;
+            input.targetGraphic = box;
+            input.lineType = InputField.LineType.SingleLine;
+            input.characterLimit = 20;
+            input.caretColor = F.Gold;
+            input.selectionColor = F.WithAlpha(F.Lavender, 0.4f);
+            input.SetTextWithoutNotify(_search);
+
+            var clear = Sheet.IconButton(box.transform, "ui_close", () => { input.text = ""; }, 64);
+            var crt = (RectTransform)clear.transform;
+            crt.anchorMin = crt.anchorMax = new Vector2(1f, 0.5f); crt.pivot = new Vector2(1f, 0.5f);
+            crt.anchoredPosition = new Vector2(-24, 0);
+            clear.gameObject.SetActive(_search.Length > 0);
+
+            input.onValueChanged.AddListener(v =>
+            {
+                _search = v;
+                clear.gameObject.SetActive(v.Length > 0);
+                BuildCraftResults();
+            });
         }
 
         private void SpecialCard(Transform c, PlayerData d, string itemId, string desc, string buttonText, UnityEngine.Events.UnityAction onBuy, string tagText = "SLEEP ONLY")

@@ -52,6 +52,7 @@ namespace DreamCraft.Game
 #endif
             Sleep = new SleepController(Data);
             Lock = LockServiceFactory.Create();
+            ApplySettings();
 
             var cam = SetupSceneBasics();
             World = new GameObject("ForestWorld").AddComponent<ForestWorldView>();
@@ -171,6 +172,39 @@ namespace DreamCraft.Game
             Save(); NotifyChanged();
         }
 
+        /// <summary>설정 적용 (지금은 소리 크기만 실제로 반영. 효과음/음악은 소리가 들어가면 각각 연결)</summary>
+        public void ApplySettings()
+        {
+            var s = Data.settings;
+            AudioListener.volume = (s.sfx || s.music) ? Mathf.Clamp01(s.volume) : 0f;
+        }
+
+        /// <summary>우편 하나 받기</summary>
+        public void ClaimMail(string mailId)
+        {
+            var m = Data.mail.Find(x => x.id == mailId);
+            if (m == null || !Mailbox.Claim(Data, mailId)) return;
+            ShowToast(MailSummary(m) + " 받았어요");
+            Save(); NotifyChanged();
+        }
+
+        /// <summary>우편 모두 받기</summary>
+        public void ClaimAllMail()
+        {
+            int n = Mailbox.ClaimAll(Data);
+            if (n == 0) return;
+            ShowToast($"우편 {n}통을 모두 받았어요");
+            Save(); NotifyChanged();
+        }
+
+        public static string MailSummary(MailItem m)
+        {
+            var parts = new System.Collections.Generic.List<string>();
+            foreach (var e in m.materials) parts.Add($"{MaterialIds.DisplayName(e.id)} {e.count}");
+            foreach (var e in m.items) parts.Add(CraftingDatabase.DisplayName(e.id));
+            return string.Join(", ", parts);
+        }
+
         /// <summary>"한번에 열기" 연출이 끝난 뒤 쌓인 상자 모두 받기</summary>
         public void ClaimAllQuiet()
         {
@@ -235,10 +269,10 @@ namespace DreamCraft.Game
         /// <summary>처음 접속 선물: 동물 하나를 가방에 넣어줘요</summary>
         private void GiveStarterIfNeeded()
         {
-            var id = Data.GiveStarterAnimal((int)(DateTime.Now.Ticks & 0x7fffffff));
+            var id = Data.GiveStarterAnimal((int)(DateTime.Now.Ticks & 0x7fffffff), GameClock.Now.ToString("yyyy-MM-dd"));
             if (string.IsNullOrEmpty(id)) return;
             Save(); NotifyChanged();
-            ShowToast($"환영 선물로 {CraftingDatabase.DisplayName(id)} 친구가 왔어요! 가방에서 섬에 놓아주세요");
+            ShowToast("우편함에 환영 선물이 도착했어요");
         }
 
         /// <summary>테스트용: 보상 상자 하나 추가 (쌓인 상자 / 한번에 열기 확인용)</summary>

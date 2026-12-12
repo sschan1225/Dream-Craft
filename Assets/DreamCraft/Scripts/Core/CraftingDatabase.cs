@@ -42,7 +42,6 @@ namespace DreamCraft.Core
             new Recipe("mushroom", "버섯", ThemeIds.Forest, (MaterialIds.Leaf, 1), (MaterialIds.Stone, 1)),
             new Recipe("log_bench", "통나무 벤치", ThemeIds.Forest, (MaterialIds.Wood, 4)),
             new Recipe("torch", "횃불", ThemeIds.Forest, (MaterialIds.Wood, 2), (MaterialIds.Stone, 1)),
-            new Recipe("panda", "판다", ThemeIds.Forest, (MaterialIds.Leaf, 5), (MaterialIds.Wood, 2), (MaterialIds.Soul, 1)),
             new Recipe("tiger", "호랑이", ThemeIds.Forest, (MaterialIds.Stone, 3), (MaterialIds.Wood, 3), (MaterialIds.Soul, 1)),
             new Recipe("deer", "사슴", ThemeIds.Forest, (MaterialIds.Leaf, 4), (MaterialIds.Wood, 3), (MaterialIds.Soul, 1)),
             new Recipe("kitty", "고양이", ThemeIds.Forest, (MaterialIds.Leaf, 2), (MaterialIds.Stone, 2), (MaterialIds.Soul, 1)),

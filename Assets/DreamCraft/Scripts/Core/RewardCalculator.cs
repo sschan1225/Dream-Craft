@@ -112,16 +112,20 @@ namespace DreamCraft.Core
             return result;
         }
 
-        /// <summary>
-        /// 완성 아이템 보상: 30일 연속(30, 60…) → 달빛 랜턴 확정.
-        /// 그 외에는 10% 확률로 완성 아이템 하나 (자연 75% / 동물 25%).
-        /// </summary>
+        /// <summary>연속 성공 보상 (완성 아이템): 30일 연속(30, 60…) → 달빛 랜턴. 우편함으로 가요.</summary>
+        public static List<CountEntry> StreakItems(int streak)
+        {
+            var result = new List<CountEntry>();
+            if (streak > 0 && streak % StreakLanternDay == 0) Inventory.Add(result, SpecialItems.MoonLantern, 1);
+            return result;
+        }
+
+        /// <summary>상자 보너스: 10% 확률로 완성 아이템 하나 (자연 75% / 동물 25%).</summary>
         public static List<CountEntry> BonusItems(int streak, string dayKey)
         {
             var result = new List<CountEntry>();
             var rng = new Random(StableHash(dayKey + "#bonus"));
-            if (streak > 0 && streak % StreakLanternDay == 0) Inventory.Add(result, SpecialItems.MoonLantern, 1);
-            else if (rng.NextDouble() < BonusItemChance)
+            if (rng.NextDouble() < BonusItemChance)
                 Inventory.Add(result, Pick(rng, animals: rng.NextDouble() < BonusAnimalShare), 1);
             return result;
         }
