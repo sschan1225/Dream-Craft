@@ -35,22 +35,40 @@ namespace DreamCraft.Core
             return result;
         }
 
-        public const double BonusItemChance = 0.20;   // 보너스 완성 아이템
+        public const double BonusItemChance = 0.10;   // 보너스 완성 아이템
         public const double BonusAnimalShare = 0.25;  // 보너스 중 동물 비율
         public const double VisitorChance = 0.35;     // 꿈 토템이 있을 때 동물이 놀러 올 확률
-        public const int StreakAnimalDay = 3, StreakSpecialDay = 7;
+        public const int StreakMaterialDay = 3, StreakSoulDay = 7, StreakLanternDay = 30;
+        public const int StreakMaterialBonus = 6;     // 3일째(7일마다 반복) 추가 재료 수
 
         /// <summary>
-        /// 재료 외 보상: 연속 3일째 → 동물 확정, 7일째 → 달빛 랜턴 확정 (7일마다 반복),
-        /// 그 외에는 20% 확률로 완성 아이템 하나 (자연 75% / 동물 25%).
+        /// 연속 성공 보상 (재료):
+        /// - 7일 주기의 3일째(3, 10, 17…) → 일반 재료 +6
+        /// - 7의 배수(7, 14, 21…) → 영혼 1개
+        /// </summary>
+        public static List<CountEntry> StreakMaterials(int streak, string dayKey)
+        {
+            var result = new List<CountEntry>();
+            if (streak <= 0) return result;
+            int inCycle = (streak - 1) % StreakSoulDay + 1;
+            if (inCycle == StreakSoulDay) Inventory.Add(result, MaterialIds.Soul, 1);
+            else if (inCycle == StreakMaterialDay)
+            {
+                var rng = new Random(StableHash(dayKey + "#streak"));
+                for (int i = 0; i < StreakMaterialBonus; i++) Inventory.Add(result, MaterialIds.Common[rng.Next(MaterialIds.Common.Length)], 1);
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// 완성 아이템 보상: 30일 연속(30, 60…) → 달빛 랜턴 확정.
+        /// 그 외에는 10% 확률로 완성 아이템 하나 (자연 75% / 동물 25%).
         /// </summary>
         public static List<CountEntry> BonusItems(int streak, string dayKey)
         {
             var result = new List<CountEntry>();
             var rng = new Random(StableHash(dayKey + "#bonus"));
-            int inCycle = streak <= 0 ? 0 : (streak - 1) % StreakSpecialDay + 1;
-            if (inCycle == StreakSpecialDay) Inventory.Add(result, SpecialItems.MoonLantern, 1);
-            else if (inCycle == StreakAnimalDay) Inventory.Add(result, Pick(rng, animals: true), 1);
+            if (streak > 0 && streak % StreakLanternDay == 0) Inventory.Add(result, SpecialItems.MoonLantern, 1);
             else if (rng.NextDouble() < BonusItemChance)
                 Inventory.Add(result, Pick(rng, animals: rng.NextDouble() < BonusAnimalShare), 1);
             return result;
@@ -62,6 +80,32 @@ namespace DreamCraft.Core
             if (!hasTotem) return "";
             var rng = new Random(StableHash(dayKey + "#visitor"));
             return rng.NextDouble() < VisitorChance ? Pick(rng, animals: true) : "";
+        }
+
+        /// <summary>놀러 온 동물을 내 것으로 데려올 때 드는 재료</summary>
+        public static readonly CountEntry[] AdoptCost =
+        {
+            new CountEntry { id = MaterialIds.Wood, count = 4 },
+            new CountEntry { id = MaterialIds.Leaf, count = 4 },
+            new CountEntry { id = MaterialIds.Moonshard, count = 1 },
+        };
+
+        public static bool CanAdopt(PlayerData d)
+        {
+            if (string.IsNullOrEmpty(d.visitorItemId)) return false;
+            foreach (var c in AdoptCost) if (Inventory.Get(d.materials, c.id) < c.count) return false;
+            return true;
+        }
+
+        /// <summary>놀러 온 동물 데려오기: 재료를 내고 가방에 넣어요.</summary>
+        public static bool TryAdopt(PlayerData d)
+        {
+            if (!CanAdopt(d)) return false;
+            foreach (var c in AdoptCost) Inventory.Add(d.materials, c.id, -c.count);
+            Inventory.Add(d.items, d.visitorItemId, 1);
+            d.visitorItemId = "";
+            d.visitorX = d.visitorZ = 0;
+            return true;
         }
 
         private static string Pick(Random rng, bool animals)

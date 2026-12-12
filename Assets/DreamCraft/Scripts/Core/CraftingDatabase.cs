@@ -26,7 +26,7 @@ namespace DreamCraft.Core
 
     public static class SpecialItems
     {
-        public const string MoonLantern = "moon_lantern"; // 7일 연속 성공 보상
+        public const string MoonLantern = "moon_lantern"; // 30일 연속 성공 보상
         public const string Totem = "totem";              // 유료: 동물이 놀러 오게 함
     }
 
@@ -41,14 +41,14 @@ namespace DreamCraft.Core
             new Recipe("mushroom", "버섯", ThemeIds.Forest, (MaterialIds.Leaf, 1), (MaterialIds.Stone, 1)),
             new Recipe("log_bench", "통나무 벤치", ThemeIds.Forest, (MaterialIds.Wood, 4)),
             new Recipe("torch", "횃불", ThemeIds.Forest, (MaterialIds.Wood, 2), (MaterialIds.Stone, 1)),
-            new Recipe("panda", "판다", ThemeIds.Forest, (MaterialIds.Leaf, 5), (MaterialIds.Wood, 2), (MaterialIds.Moonshard, 1)),
-            new Recipe("tiger", "호랑이", ThemeIds.Forest, (MaterialIds.Stone, 3), (MaterialIds.Wood, 3), (MaterialIds.Moonshard, 1)),
-            new Recipe("deer", "사슴", ThemeIds.Forest, (MaterialIds.Leaf, 4), (MaterialIds.Wood, 3), (MaterialIds.Moonshard, 1)),
-            new Recipe("kitty", "고양이", ThemeIds.Forest, (MaterialIds.Leaf, 2), (MaterialIds.Stone, 2), (MaterialIds.Moonshard, 1)),
-            new Recipe("dog", "강아지", ThemeIds.Forest, (MaterialIds.Wood, 2), (MaterialIds.Stone, 2), (MaterialIds.Moonshard, 1)),
-            new Recipe("horse", "말", ThemeIds.Forest, (MaterialIds.Wood, 5), (MaterialIds.Leaf, 3), (MaterialIds.Moonshard, 1)),
-            new Recipe("penguin", "펭귄", ThemeIds.Forest, (MaterialIds.Stone, 4), (MaterialIds.Moonshard, 1)),
-            new Recipe("chicken", "닭", ThemeIds.Forest, (MaterialIds.Leaf, 2), (MaterialIds.Wood, 1), (MaterialIds.Moonshard, 1)),
+            new Recipe("panda", "판다", ThemeIds.Forest, (MaterialIds.Leaf, 5), (MaterialIds.Wood, 2), (MaterialIds.Moonshard, 1), (MaterialIds.Soul, 1)),
+            new Recipe("tiger", "호랑이", ThemeIds.Forest, (MaterialIds.Stone, 3), (MaterialIds.Wood, 3), (MaterialIds.Moonshard, 1), (MaterialIds.Soul, 1)),
+            new Recipe("deer", "사슴", ThemeIds.Forest, (MaterialIds.Leaf, 4), (MaterialIds.Wood, 3), (MaterialIds.Moonshard, 1), (MaterialIds.Soul, 1)),
+            new Recipe("kitty", "고양이", ThemeIds.Forest, (MaterialIds.Leaf, 2), (MaterialIds.Stone, 2), (MaterialIds.Moonshard, 1), (MaterialIds.Soul, 1)),
+            new Recipe("dog", "강아지", ThemeIds.Forest, (MaterialIds.Wood, 2), (MaterialIds.Stone, 2), (MaterialIds.Moonshard, 1), (MaterialIds.Soul, 1)),
+            new Recipe("horse", "말", ThemeIds.Forest, (MaterialIds.Wood, 5), (MaterialIds.Leaf, 3), (MaterialIds.Moonshard, 1), (MaterialIds.Soul, 1)),
+            new Recipe("penguin", "펭귄", ThemeIds.Forest, (MaterialIds.Stone, 4), (MaterialIds.Moonshard, 1), (MaterialIds.Soul, 1)),
+            new Recipe("chicken", "닭", ThemeIds.Forest, (MaterialIds.Leaf, 2), (MaterialIds.Wood, 1), (MaterialIds.Moonshard, 1), (MaterialIds.Soul, 1)),
         };
 
         /// <summary>제작할 수 없는 특별 아이템 (잠으로만 얻는 보상, 유료 아이템)</summary>
@@ -73,7 +73,7 @@ namespace DreamCraft.Core
 
         public static bool IsAnimal(Recipe r)
         {
-            foreach (var e in r.Cost) if (e.id == MaterialIds.Moonshard) return true;
+            foreach (var e in r.Cost) if (e.id == MaterialIds.Soul) return true; // 동물은 모두 영혼이 필요
             return false;
         }
 

@@ -104,13 +104,19 @@ internal static class Program
         Check(WorldEditor.TryRemove(d3, ThemeIds.Forest, pl) && Inventory.Get(d3.items, "pine_tree") == 1, "remove returns item");
 
         // --- 연속 보상 / 보너스 / 토템 ---
-        Check(RewardCalculator.BonusItems(3, "a").Count == 1 && CraftingDatabase.IsAnimal(RewardCalculator.BonusItems(3, "a")[0].id), "streak 3: animal");
-        Check(RewardCalculator.BonusItems(7, "a")[0].id == SpecialItems.MoonLantern, "streak 7: lantern");
-        Check(RewardCalculator.BonusItems(14, "b")[0].id == SpecialItems.MoonLantern, "streak 14: lantern again");
-        Check(RewardCalculator.BonusItems(10, "c").Count == 1 && CraftingDatabase.IsAnimal(RewardCalculator.BonusItems(10, "c")[0].id), "streak 10: animal (cycle)");
+        Check(Inventory.Get(RewardCalculator.StreakMaterials(7, "a"), MaterialIds.Soul) == 1, "streak 7: soul");
+        Check(Inventory.Get(RewardCalculator.StreakMaterials(14, "a"), MaterialIds.Soul) == 1, "streak 14: soul again");
+        Check(Total(RewardCalculator.StreakMaterials(3, "a")) == 6 && Inventory.Get(RewardCalculator.StreakMaterials(3, "a"), MaterialIds.Soul) == 0, "streak 3: +6 materials");
+        Check(Total(RewardCalculator.StreakMaterials(10, "a")) == 6, "streak 10: +6 materials (cycle)");
+        Check(RewardCalculator.StreakMaterials(5, "a").Count == 0, "streak 5: nothing extra");
+        Check(RewardCalculator.BonusItems(30, "a")[0].id == SpecialItems.MoonLantern, "streak 30: lantern");
+        bool allAnimalsNeedSoul = true;
+        foreach (var r in CraftingDatabase.All)
+            if (r.ItemId == "panda" || r.ItemId == "tiger" || r.ItemId == "horse") allAnimalsNeedSoul &= CraftingDatabase.IsAnimal(r);
+        Check(allAnimalsNeedSoul, "animals need soul");
         int bonusHits = 0;
         for (int i = 0; i < 2000; i++) if (RewardCalculator.BonusItems(1, "day" + i).Count > 0) bonusHits++;
-        Check(bonusHits > 300 && bonusHits < 500, "bonus ~20% (" + bonusHits + "/2000)");
+        Check(bonusHits > 130 && bonusHits < 280, "bonus ~10% (" + bonusHits + "/2000)");
         Check(RewardCalculator.Visitor(false, "x") == "", "no totem: no visitor");
         int vis = 0;
         for (int i = 0; i < 2000; i++) if (RewardCalculator.Visitor(true, "v" + i) != "") vis++;
@@ -130,6 +136,11 @@ internal static class Program
         sc.ClaimReward();
         sc.Tick(T(7, 23, 30)); sc.Tick(T(8, 7, 30)); // 6일 밤은 건너뜀
         Check(sd.streak == 1, "missed night resets streak");
+        var ad = PlayerData.CreateNew(T(1, 12));
+        ad.visitorItemId = "deer";
+        Check(!RewardCalculator.TryAdopt(ad), "adopt needs materials");
+        Inventory.Add(ad.materials, MaterialIds.Wood, 4); Inventory.Add(ad.materials, MaterialIds.Leaf, 4); Inventory.Add(ad.materials, MaterialIds.Moonshard, 1);
+        Check(RewardCalculator.TryAdopt(ad) && Inventory.Get(ad.items, "deer") == 1 && ad.visitorItemId == "", "adopt visitor");
         Check(CraftingDatabase.Find(SpecialItems.Totem) != null && CraftingDatabase.DisplayName(SpecialItems.MoonLantern) == "달빛 랜턴", "specials findable");
 
         Console.WriteLine($"passed {_passed}, failed {_failed}");

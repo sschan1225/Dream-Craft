@@ -229,11 +229,7 @@ namespace DreamCraft.World
                 }
                 // 놓인 물건 탭 → 선택 (돌리기/가방에 넣기), 빈 땅 탭 → 선택 해제
                 var visitor = hit.collider.GetComponentInParent<VisitorTag>();
-                if (visitor != null)
-                {
-                    OnMessage?.Invoke($"{CraftingDatabase.DisplayName(visitor.ItemId)}가 꿈 토템을 보고 놀러 왔어요! 오늘 밤 잠금이 시작되면 돌아가요");
-                    return;
-                }
+                if (visitor != null) { SelectVisitor(visitor); return; }
                 var picked = hit.collider.GetComponentInParent<PlacedItemTag>();
                 if (picked != null) Select(picked); else Deselect();
                 return;
@@ -415,6 +411,7 @@ namespace DreamCraft.World
         private void Select(PlacedItemTag tag)
         {
             if (_selected == tag) return;
+            if (_visitorSel != null) { var vo = _visitorSel.GetComponent<SelectionOutline>(); if (vo != null) vo.Remove(); _visitorSel = null; }
             if (_selected != null) { var old = _selected.GetComponent<SelectionOutline>(); if (old != null) old.Remove(); }
             _selected = tag;
             SelectionOutline.Attach(tag.gameObject);
@@ -436,8 +433,26 @@ namespace DreamCraft.World
             OnSelectionChanged?.Invoke();
         }
 
+        // 놀러 온 동물 선택 (데려오기 버튼용)
+        private VisitorTag _visitorSel;
+        public bool HasVisitorSelection => _visitorSel != null;
+
+        private void SelectVisitor(VisitorTag v)
+        {
+            Deselect();
+            _visitorSel = v;
+            SelectionOutline.Attach(v.gameObject);
+            OnSelectionChanged?.Invoke();
+        }
+
         public void Deselect()
         {
+            if (_visitorSel != null)
+            {
+                var vo = _visitorSel.GetComponent<SelectionOutline>(); if (vo != null) vo.Remove();
+                _visitorSel = null;
+                OnSelectionChanged?.Invoke();
+            }
             bool had = _selected != null;
             if (_selected != null) { var o = _selected.GetComponent<SelectionOutline>(); if (o != null) o.Remove(); }
             _selected = null;

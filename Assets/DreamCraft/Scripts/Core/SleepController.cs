@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 
 namespace DreamCraft.Core
@@ -98,7 +99,7 @@ namespace DreamCraft.Core
                 _data.pendingReward = new PendingReward
                 {
                     day = day,
-                    materials = RewardCalculator.Calculate(end - start, day),
+                    materials = Merge(RewardCalculator.Calculate(end - start, day), RewardCalculator.StreakMaterials(_data.streak, day)),
                     items = RewardCalculator.BonusItems(_data.streak, day),
                     streak = _data.streak,
                     visitorItemId = visitor,
@@ -108,6 +109,12 @@ namespace DreamCraft.Core
         }
 
         public bool HasPendingReward => _data.pendingReward.HasValue;
+
+        private static List<CountEntry> Merge(List<CountEntry> a, List<CountEntry> b)
+        {
+            foreach (var e in b) Inventory.Add(a, e.id, e.count);
+            return a;
+        }
 
         private bool HasTotemPlaced()
         {

@@ -689,7 +689,7 @@ namespace DreamCraft.UI
         {
             string today = SleepRules.RewardDayKey(now), yesterday = SleepRules.RewardDayKey(now.AddDays(-1));
             int streak = d.lastSuccessDay == today || d.lastSuccessDay == yesterday ? d.streak : 0;
-            int inCycle = streak <= 0 ? 0 : (streak - 1) % RewardCalculator.StreakSpecialDay + 1;
+            int inCycle = streak <= 0 ? 0 : (streak - 1) % RewardCalculator.StreakSoulDay + 1;
 
             var card = F.GlassCard(c, 44, 22);
             var head = F.HRow(card, 56, 0, false);
@@ -698,10 +698,10 @@ namespace DreamCraft.UI
             F.Size(F.Label(head.transform, F.Spaced("STREAK"), 22, F.TextMuted, TextAnchor.MiddleRight, W.Semi), -1, 200);
 
             var row = F.HRow(card, 120, 0);
-            for (int i = 1; i <= RewardCalculator.StreakSpecialDay; i++)
+            for (int i = 1; i <= RewardCalculator.StreakSoulDay; i++)
             {
                 bool done = i <= inCycle;
-                bool special = i == RewardCalculator.StreakAnimalDay || i == RewardCalculator.StreakSpecialDay;
+                bool special = i == RewardCalculator.StreakMaterialDay || i == RewardCalculator.StreakSoulDay;
                 var cell = F.Rect(row.transform, "Day" + i);
                 var dot = F.Circle(cell, "Dot", done ? (special ? F.Gold : F.Lavender) : new Color(1, 1, 1, 0.08f), 64);
                 F.Anchor(dot.rectTransform, new Vector2(0.5f, 1f), new Vector2(64, 64), Vector2.zero);
@@ -713,14 +713,16 @@ namespace DreamCraft.UI
                 }
                 var num = F.Label(dot.transform, i.ToString(), 26, done ? (special ? F.TextOnGold : Color.white) : F.TextMuted, TextAnchor.MiddleCenter, W.Semi);
                 F.Stretch(num.rectTransform);
-                string cap = i == RewardCalculator.StreakAnimalDay ? "동물" : i == RewardCalculator.StreakSpecialDay ? "랜턴" : "";
+                string cap = i == RewardCalculator.StreakMaterialDay ? "재료" : i == RewardCalculator.StreakSoulDay ? "영혼" : "";
                 if (cap != "")
                 {
                     var l = F.Label(cell, cap, 22, F.Gold, TextAnchor.MiddleCenter, W.Semi);
                     F.Anchor(l.rectTransform, new Vector2(0.5f, 0f), new Vector2(100, 40), Vector2.zero);
                 }
             }
-            F.Size(F.Label(card, "3일 연속이면 동물, 7일 연속이면 잠으로만 얻는 달빛 랜턴을 받아요", 28, F.TextMuted), 44);
+            F.Size(F.Label(card, streak < RewardCalculator.StreakLanternDay
+                ? $"3일째 재료, 7일째 영혼 · 30일 연속이면 달빛 랜턴 (앞으로 {RewardCalculator.StreakLanternDay - streak}일)"
+                : "3일째 재료, 7일째 영혼 · 30일마다 달빛 랜턴", 28, F.TextMuted), 44);
         }
 
         private void AutoLockCard(Transform c, PlayerData d)
@@ -759,6 +761,7 @@ namespace DreamCraft.UI
                 case MaterialIds.Stone: return F.Hex("B9BCD6");
                 case MaterialIds.Leaf: return F.Hex("8FD6A4");
                 case MaterialIds.Moonshard: return F.Gold;
+                case MaterialIds.Soul: return F.Hex("A9E4FF");
                 default: return F.LavenderSoft;
             }
         }
@@ -917,7 +920,7 @@ namespace DreamCraft.UI
                 SectionTitle(c, "특별 아이템", "SPECIAL");
                 SpecialCard(c, d, SpecialItems.Totem, "섬에 두면 잠금에 성공한 아침, 동물이 놀러 올 수 있어요",
                     $"구매 · {_app.Purchases.PriceText(SpecialItems.Totem)}", () => _app.Buy(SpecialItems.Totem));
-                SpecialCard(c, d, SpecialItems.MoonLantern, "7일 연속으로 잠금을 지키면 받을 수 있어요", null, null);
+                SpecialCard(c, d, SpecialItems.MoonLantern, "30일 연속으로 잠금을 지키면 받을 수 있어요", null, null);
             }
         }
 
@@ -1033,12 +1036,34 @@ namespace DreamCraft.UI
             var world = _app.World;
             var d = _app.Data;
 
-            if (world.HasPending)
+            if (world.HasVisitorSelection)
+                _worldHint.text = $"{CraftingDatabase.DisplayName(d.visitorItemId)}가 꿈 토템을 보고 놀러 왔어요";
+            else if (world.HasPending)
                 _worldHint.text = $"{CraftingDatabase.DisplayName(world.PendingItemId)} · 다른 곳을 탭하면 옮겨져요";
             else if (world.HasSelection)
                 _worldHint.text = $"{CraftingDatabase.DisplayName(world.SelectedPlacedItemId)}을(를) 골랐어요";
             else
                 _worldHint.text = HasAnyItem(d) ? "가방의 아이템을 섬 위로 끌어다 놓아요" : "드래그로 돌려보고, 두 손가락으로 확대해요";
+
+            // 놀러 온 동물을 골랐을 때: 재료를 내고 데려오기
+            if (world.HasVisitorSelection && !string.IsNullOrEmpty(d.visitorItemId))
+            {
+                var vh = F.HRow(t, 50, 0, false);
+                F.Size(F.Label(vh.transform, CraftingDatabase.DisplayName(d.visitorItemId) + " · 손님", 34, F.TextPrimary, TextAnchor.MiddleLeft, W.Bold), -1, 500);
+                F.Spacer(vh.transform);
+                F.Size(F.Label(vh.transform, F.Spaced("VISITOR"), 22, F.Gold, TextAnchor.MiddleRight, W.Semi), -1, 300);
+                F.Size(F.Label(t, "다음 잠금이 시작되면 돌아가요. 재료를 주면 내 숲에 머물러요", 28, F.TextMuted), 44);
+                var costRow = F.HRow(t, 56, 10, false);
+                foreach (var e in RewardCalculator.AdoptCost)
+                    MaterialChip(costRow.transform, e.id, e.count, Inventory.Get(d.materials, e.id) < e.count, small: false);
+                var vr = F.HRow(t, 110, 14);
+                F.Button(vr.transform, "닫기", world.Deselect, F.ButtonStyle.Glass, 32, F.PillRadius);
+                bool can = RewardCalculator.CanAdopt(d);
+                var adopt = F.Button(vr.transform, can ? "데려오기" : "재료 부족", can ? (UnityEngine.Events.UnityAction)AdoptVisitor : null,
+                    can ? F.ButtonStyle.Gold : F.ButtonStyle.Glass, 32, F.PillRadius);
+                if (!can) adopt.GetComponentInChildren<Text>().color = F.TextMuted;
+                return;
+            }
 
             // 배치 대기 / 물건 선택 중이면 가방 대신 버튼을 보여줘요
             if (world.HasPending || world.HasSelection)
@@ -1131,6 +1156,16 @@ namespace DreamCraft.UI
             var bt = F.Label(badge.transform, count.ToString(), 24, selected ? F.TextOnGold : Color.white, TextAnchor.MiddleCenter, W.Bold);
             F.Stretch(bt.rectTransform);
             return slot;
+        }
+
+        private void AdoptVisitor()
+        {
+            string name = CraftingDatabase.DisplayName(_app.Data.visitorItemId);
+            if (!RewardCalculator.TryAdopt(_app.Data)) return;
+            _app.World.Deselect();
+            _app.World.Rebuild();
+            _app.Save(); _app.NotifyChanged();
+            ShowToast($"{name}가 이제 내 친구예요! 가방에서 섬에 놓아주세요");
         }
 
         private static bool HasAnyItem(PlayerData d)
