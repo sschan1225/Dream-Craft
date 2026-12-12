@@ -1,0 +1,212 @@
+using System;
+using DreamCraft.Core;
+using DreamCraft.Platform;
+using DreamCraft.UI;
+using DreamCraft.World;
+using UnityEngine;
+using UnityEngine.EventSystems;
+
+namespace DreamCraft.Game
+{
+    /// <summary>
+    /// 앱의 중심. 씬에 아무것도 없어도 자동으로 만들어져요 (Bootstrap).
+    /// 저장 데이터, 수면 규칙(SleepController), 잠금 서비스, 3D 월드, UI를 연결합니다.
+    /// </summary>
+    public class DreamCraftApp : MonoBehaviour
+    {
+        public static DreamCraftApp Instance { get; private set; }
+
+        public PlayerData Data { get; private set; }
+        public SleepController Sleep { get; private set; }
+        public ILockService Lock { get; private set; }
+        public ForestWorldView World { get; private set; }
+
+        /// <summary>데이터가 바뀌면 UI가 다시 그려지도록 알림</summary>
+        public event Action Changed;
+        /// <summary>짧은 안내 메시지(토스트)</summary>
+        public event Action<string> Toast;
+
+        private ISaveStore _store;
+        private float _tickTimer;
+        private AppUI _ui;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void Bootstrap()
+        {
+            if (FindFirstObjectByType<DreamCraftApp>() != null) return;
+            new GameObject("DreamCraftApp").AddComponent<DreamCraftApp>();
+        }
+
+        private void Awake()
+        {
+            if (Instance != null && Instance != this) { Destroy(gameObject); return; }
+            Instance = this;
+            DontDestroyOnLoad(gameObject);
+            Application.targetFrameRate = 60;
+            Screen.sleepTimeout = SleepTimeout.SystemSetting;
+
+            _store = new LocalFileSaveStore();
+            Data = _store.Load() ?? PlayerData.CreateNew(GameClock.Now);
+            Sleep = new SleepController(Data);
+            Lock = LockServiceFactory.Create();
+
+            var cam = SetupSceneBasics();
+            World = new GameObject("ForestWorld").AddComponent<ForestWorldView>();
+            World.Init(Data, ThemeIds.Forest, cam);
+            World.OnChanged = () => { Save(); NotifyChanged(); };
+            World.OnMessage = ShowToast;
+
+            _ui = gameObject.AddComponent<AppUI>();
+            _ui.Init(this);
+
+            // 앱이 꺼져 있던 사이 잠금이 진행 중이었다면 잠금 서비스를 다시 켬
+            if (Sleep.State == SleepState.Locked) Lock.BeginLock(Sleep.LockEnd);
+            TickNow();
+        }
+
+        private static Camera SetupSceneBasics()
+        {
+            var cam = Camera.main;
+            if (cam == null)
+            {
+                cam = new GameObject("Main Camera").AddComponent<Camera>();
+                cam.tag = "MainCamera";
+            }
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.62f, 0.80f, 0.95f);
+
+            if (FindFirstObjectByType<Light>() == null)
+            {
+                var sun = new GameObject("Sun").AddComponent<Light>();
+                sun.type = LightType.Directional;
+                sun.intensity = 1.1f;
+                sun.shadows = LightShadows.Soft;
+                sun.transform.rotation = Quaternion.Euler(50, -30, 0);
+            }
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.55f, 0.58f, 0.65f);
+
+            if (FindFirstObjectByType<EventSystem>() == null)
+            {
+                var es = new GameObject("EventSystem");
+                es.AddComponent<EventSystem>();
+                es.AddComponent<StandaloneInputModule>();
+            }
+            return cam;
+        }
+
+        private void Update()
+        {
+            _tickTimer += Time.unscaledDeltaTime;
+            if (_tickTimer >= 1f) TickNow();
+        }
+
+        private void OnApplicationPause(bool paused)
+        {
+            if (paused) Save();
+            else TickNow(); // 앱으로 돌아오면 바로 상태 확인
+        }
+
+        private void OnApplicationQuit() => Save();
+
+        private void TickNow()
+        {
+            _tickTimer = 0f;
+            var ev = Sleep.Tick(GameClock.Now);
+            switch (ev)
+            {
+                case SleepController.TickEvent.LockStarted:
+                    Lock.BeginLock(Sleep.LockEnd);
+                    Save(); NotifyChanged();
+                    break;
+                case SleepController.TickEvent.LockCompleted:
+                    Lock.EndLock();
+                    ShowToast(Sleep.HasPendingReward ? "잘 잤어요! 보상을 받아보세요" : "잠금 완료! (오늘 보상은 이미 받았어요)");
+                    Save(); NotifyChanged();
+                    break;
+            }
+        }
+
+        // ---- UI에서 부르는 동작들 ----
+
+        public bool TrySetSchedule(SleepSchedule s)
+        {
+            if (!Sleep.TrySetSchedule(s, out var err)) { ShowToast(err); return false; }
+            Save(); NotifyChanged();
+            ShowToast($"저장했어요. 매일 {SleepSchedule.Format(s.BedHour, s.BedMinute)}에 자동으로 잠겨요");
+            return true;
+        }
+
+        public void SetScheduleEnabled(bool on)
+        {
+            Data.scheduleEnabled = on;
+            Save(); NotifyChanged();
+        }
+
+        public void GiveUpLock()
+        {
+            Sleep.GiveUp(GameClock.Now);
+            Lock.EndLock();
+            ShowToast("잠금을 포기했어요. 오늘은 재료를 받을 수 없어요");
+            Save(); NotifyChanged();
+        }
+
+        public void ClaimReward()
+        {
+            var mats = Data.pendingReward.materials;
+            var parts = new System.Collections.Generic.List<string>();
+            foreach (var m in mats) parts.Add($"{MaterialIds.DisplayName(m.id)} +{m.count}");
+            if (!Sleep.ClaimReward()) return;
+            ShowToast("받았어요! " + string.Join(", ", parts));
+            Save(); NotifyChanged();
+        }
+
+        public void Craft(string itemId)
+        {
+            if (CraftingDatabase.TryCraft(Data, itemId))
+            {
+                ShowToast($"{CraftingDatabase.DisplayName(itemId)} 제작 완료! '내 숲'에서 놓아보세요");
+                Save(); NotifyChanged();
+            }
+            else ShowToast("재료가 부족해요");
+        }
+
+        // ---- 테스트(디버그) 전용 ----
+
+        public void DebugAdvance(TimeSpan t)
+        {
+            GameClock.DebugOffset += t;
+            TickNow(); NotifyChanged();
+        }
+
+        public void DebugJumpToBedtime()
+        {
+            var now = GameClock.Now;
+            var next = Data.Schedule.NextStartAfter(now);
+            GameClock.DebugOffset += next - now;
+            TickNow(); NotifyChanged();
+        }
+
+        public void DebugResetAll()
+        {
+            Lock.EndLock();
+            GameClock.DebugOffset = TimeSpan.Zero;
+            _store.Delete();
+            Data = PlayerData.CreateNew(GameClock.Now);
+            Sleep = new SleepController(Data);
+            Destroy(World.gameObject);
+            World = new GameObject("ForestWorld").AddComponent<ForestWorldView>();
+            World.Init(Data, ThemeIds.Forest, Camera.main);
+            World.OnChanged = () => { Save(); NotifyChanged(); };
+            World.OnMessage = ShowToast;
+            Save(); NotifyChanged();
+            ShowToast("데이터를 초기화했어요");
+        }
+
+        // ----
+
+        public void Save() => _store.Save(Data);
+        public void NotifyChanged() => Changed?.Invoke();
+        public void ShowToast(string msg) => Toast?.Invoke(msg);
+    }
+}

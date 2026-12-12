@@ -1,0 +1,127 @@
+using System;
+
+namespace DreamCraft.Core
+{
+    public enum SleepState
+    {
+        Waiting,   // 다음 잠금 시각을 기다리는 중
+        Locked,    // 잠금 중
+    }
+
+    /// <summary>
+    /// 수면 잠금의 핵심 규칙 (Unity와 무관한 순수 로직).
+    /// 1) 스케줄 시각이 되면 자동으로 잠금 시작. 잠금 구간 중간에 앱을 켜도 남은 시간만큼 그대로 잠금.
+    /// 2) 끝까지 지키고 실제 잠금이 5시간 이상이면 보상 대기(pendingReward) 생성.
+    ///    하루 최대 1번 (스케줄을 바꿔서 두 번 받는 것 방지).
+    /// 3) 중간에 포기하면 그날 재료 없음.
+    /// </summary>
+    public class SleepController
+    {
+        public enum TickEvent { None, LockStarted, LockCompleted }
+
+        private readonly PlayerData _data;
+
+        public SleepController(PlayerData data) { _data = data; }
+
+        public SleepState State => _data.session.active ? SleepState.Locked : SleepState.Waiting;
+        public DateTime LockEnd => new DateTime(_data.session.endTicks);
+        public DateTime LockStart => new DateTime(_data.session.startTicks);
+
+        /// <summary>주기적으로(예: 1초마다, 앱 복귀 시) 호출.</summary>
+        public TickEvent Tick(DateTime now)
+        {
+            var s = _data.session;
+            if (s.active)
+            {
+                if (now >= new DateTime(s.endTicks))
+                {
+                    Complete();
+                    return TickEvent.LockCompleted;
+                }
+                return TickEvent.None;
+            }
+
+            if (!_data.scheduleEnabled) return TickEvent.None;
+            var schedule = _data.Schedule;
+            if (!schedule.IsValid) return TickEvent.None;
+            if (!schedule.TryGetWindowContaining(now, out var winStart, out var winEnd)) return TickEvent.None;
+            if (winStart.Ticks <= _data.lastHandledWindowStartTicks) return TickEvent.None; // 이미 처리한 구간
+
+            _data.lastHandledWindowStartTicks = winStart.Ticks;
+
+            s.active = true;
+            s.startTicks = now.Ticks;
+            s.endTicks = winEnd.Ticks;
+            s.windowStartTicks = winStart.Ticks;
+            return TickEvent.LockStarted;
+        }
+
+        /// <summary>사용자가 잠금을 포기. 그날은 재료 없음.</summary>
+        public void GiveUp(DateTime now)
+        {
+            var s = _data.session;
+            if (!s.active) return;
+            s.active = false;
+            AddLog(new DateTime(s.startTicks), now, success: false, rewarded: false);
+        }
+
+        private void Complete()
+        {
+            var s = _data.session;
+            s.active = false;
+            var start = new DateTime(s.startTicks);
+            var end = new DateTime(s.endTicks);
+            var day = SleepRules.RewardDayKey(end);
+
+            bool eligible = (end - start) >= SleepRules.MinLockDuration
+                            && _data.lastRewardDay != day
+                            && !(_data.pendingReward.HasValue && _data.pendingReward.day == day);
+
+            if (eligible)
+            {
+                _data.pendingReward = new PendingReward
+                {
+                    day = day,
+                    materials = RewardCalculator.Calculate(end - start, day),
+                };
+            }
+            AddLog(start, end, success: true, rewarded: eligible);
+        }
+
+        public bool HasPendingReward => _data.pendingReward.HasValue;
+
+        /// <summary>"보상 받기" 버튼. 재료를 인벤토리에 넣고 오늘 보상 완료 처리.</summary>
+        public bool ClaimReward()
+        {
+            var p = _data.pendingReward;
+            if (!p.HasValue) return false;
+            foreach (var m in p.materials) Inventory.Add(_data.materials, m.id, m.count);
+            _data.lastRewardDay = p.day;
+            _data.pendingReward = new PendingReward();
+            return true;
+        }
+
+        /// <summary>잠금 중에는 스케줄을 바꿀 수 없어요 (꼼수 방지).</summary>
+        public bool TrySetSchedule(SleepSchedule schedule, out string error)
+        {
+            error = "";
+            if (_data.session.active) { error = "잠금 중에는 스케줄을 바꿀 수 없어요."; return false; }
+            if (!schedule.IsValid) { error = schedule.ValidationMessage; return false; }
+            _data.Schedule = schedule;
+            return true;
+        }
+
+        private void AddLog(DateTime start, DateTime end, bool success, bool rewarded)
+        {
+            _data.sleepLog.Add(new SleepLogEntry
+            {
+                day = SleepRules.RewardDayKey(end),
+                startTicks = start.Ticks,
+                endTicks = end.Ticks,
+                success = success,
+                rewarded = rewarded,
+            });
+            while (_data.sleepLog.Count > 60) _data.sleepLog.RemoveAt(0);
+        }
+    }
+}
