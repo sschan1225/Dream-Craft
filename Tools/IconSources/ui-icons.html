@@ -1,0 +1,31 @@
+<html><body style="margin:0;background:transparent">
+<style>svg{width:128px;height:128px;display:block}</style>
+<svg id="ui_mail" viewBox="0 0 128 128" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+<rect x="18" y="30" width="92" height="68" rx="14"/>
+<path d="M22 38 L64 70 L106 38"/>
+</svg>
+<svg id="ui_settings" viewBox="0 0 128 128" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+<path id="g"/>
+<circle cx="64" cy="64" r="15"/>
+</svg>
+<svg id="ui_search" viewBox="0 0 128 128" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round">
+<circle cx="56" cy="56" r="30"/><path d="M78 78 L104 104"/>
+</svg>
+<svg id="ui_rotate_left" viewBox="0 0 128 128" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+<path d="M36 52 A34 34 0 1 1 34 82"/><path d="M30 30 L34 54 L58 50"/>
+</svg>
+<svg id="ui_rotate_right" viewBox="0 0 128 128" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+<path d="M92 52 A34 34 0 1 0 94 82"/><path d="M98 30 L94 54 L70 50"/>
+</svg>
+<svg id="ui_close" viewBox="0 0 128 128" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round">
+<path d="M38 38 L90 90 M90 38 L38 90"/>
+</svg>
+<script>
+// 톱니바퀴: 8개 톱니
+let d='';const N=8,ro=46,ri=36;
+for(let i=0;i<N;i++){const a0=(i/N)*2*Math.PI,step=2*Math.PI/N;
+const pts=[[a0-step*0.18,ri],[a0-step*0.12,ro],[a0+step*0.12,ro],[a0+step*0.18,ri],[a0+step*0.5,ri]];
+for(const [a,r] of pts){const x=64+Math.cos(a)*r,y=64+Math.sin(a)*r;d+=(d?'L':'M')+x.toFixed(2)+' '+y.toFixed(2)+' ';}}
+document.getElementById('g').setAttribute('d',d+'Z');
+</script>
+</body></html>

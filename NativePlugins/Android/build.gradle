@@ -1,0 +1,8 @@
+// Unity .androidlib 용 빌드 파일 (초안)
+apply plugin: 'com.android.library'
+
+android {
+    namespace "com.dreamcraft.lock"
+    compileSdk 34
+    defaultConfig { minSdk 26 }
+}

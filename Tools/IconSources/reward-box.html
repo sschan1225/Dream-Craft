@@ -1,0 +1,84 @@
+<html><body style="margin:0;background:transparent">
+<style>svg{width:600px;height:600px;display:block}</style>
+<svg class="defs" style="position:absolute;width:0;height:0"><defs>
+<linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF1C9"/><stop offset=".45" stop-color="#F2C46D"/><stop offset="1" stop-color="#B07A2E"/></linearGradient>
+<linearGradient id="goldH" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#B07A2E"/><stop offset=".5" stop-color="#FFE7A8"/><stop offset="1" stop-color="#B07A2E"/></linearGradient>
+<linearGradient id="front" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3A3484"/><stop offset="1" stop-color="#1A1647"/></linearGradient>
+<linearGradient id="frontSide" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".28"/><stop offset=".18" stop-color="#000" stop-opacity="0"/><stop offset=".82" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".32"/></linearGradient>
+<linearGradient id="lidTop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5B52B8"/><stop offset="1" stop-color="#3B3488"/></linearGradient>
+<linearGradient id="lidFront" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#433C96"/><stop offset="1" stop-color="#262061"/></linearGradient>
+<radialGradient id="innerG" cx=".5" cy=".75" r=".7"><stop offset="0" stop-color="#FFF6D8"/><stop offset=".35" stop-color="#FFD27A"/><stop offset="1" stop-color="#C98A2E"/></radialGradient>
+<radialGradient id="shadow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#05031A" stop-opacity=".55"/><stop offset="1" stop-color="#05031A" stop-opacity="0"/></radialGradient>
+<linearGradient id="sheen" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>
+</defs></svg>
+
+<!-- BASE -->
+<svg id="base" viewBox="0 0 600 600">
+<ellipse cx="300" cy="528" rx="230" ry="26" fill="url(#shadow)"/>
+<path d="M112 322 H488 V500 Q488 520 468 520 H132 Q112 520 112 500 Z" fill="url(#front)"/>
+<path d="M112 322 H488 V500 Q488 520 468 520 H132 Q112 520 112 500 Z" fill="url(#frontSide)"/>
+<!-- gold trim bottom & corners -->
+<path d="M112 494 H488 V500 Q488 520 468 520 H132 Q112 520 112 500 Z" fill="url(#gold)"/>
+<rect x="112" y="322" width="16" height="198" rx="4" fill="url(#gold)"/>
+<rect x="472" y="322" width="16" height="198" rx="4" fill="url(#gold)"/>
+<rect x="128" y="436" width="344" height="3" fill="url(#goldH)" opacity=".6"/>
+<!-- small plate the clasp rests on -->
+<rect x="276" y="352" width="48" height="10" rx="3" fill="url(#gold)" opacity=".9"/>
+<!-- subtle sparkle line -->
+<rect x="140" y="330" width="120" height="3" rx="1.5" fill="#fff" opacity=".18"/>
+</svg>
+
+<!-- INNER (open mouth glow) -->
+<svg id="inner" viewBox="0 0 600 600">
+<path d="M130 290 H470 L488 324 H112 Z" fill="#120F33"/>
+<path d="M146 296 H454 L468 322 H132 Z" fill="url(#innerG)"/>
+<path d="M112 322 H488 V330 H112 Z" fill="url(#gold)"/>
+</svg>
+
+<!-- LID -->
+<svg id="lid" viewBox="0 0 600 600">
+<path d="M150 214 Q150 200 164 200 H436 Q450 200 450 214 L494 276 H106 Z" fill="url(#lidTop)"/>
+<path d="M150 214 Q150 200 164 200 H436 Q450 200 450 214 L494 276 H106 Z" fill="url(#sheen)"/>
+<path d="M106 276 H494 V334 Q494 344 484 344 H116 Q106 344 106 334 Z" fill="url(#lidFront)"/>
+<path d="M106 276 H494 V334 Q494 344 484 344 H116 Q106 344 106 334 Z" fill="url(#frontSide)"/>
+<!-- gold edges -->
+<path d="M106 270 H494 V282 H106 Z" fill="url(#goldH)"/>
+<path d="M106 334 H494 V338 Q494 344 488 344 H112 Q106 344 106 338 Z" fill="url(#gold)"/>
+<path d="M150 214 L106 276 H122 L162 214 Z" fill="url(#gold)" opacity=".9"/>
+<path d="M450 214 L494 276 H478 L438 214 Z" fill="url(#gold)" opacity=".9"/>
+<!-- crescent emblem on top -->
+<g transform="translate(300 238) scale(1 .62)">
+<circle r="30" fill="url(#gold)"/><circle cx="11" cy="-8" r="25" fill="#4C44A6"/>
+<path d="M28 -30 l3 8 8 3 -8 3 -3 8 -3 -8 -8 -3 8 -3 Z" fill="#FFE7A8"/>
+</g>
+<!-- clasp -->
+<path d="M278 330 H322 V384 Q322 404 300 414 Q278 404 278 384 Z" fill="url(#gold)"/>
+<path d="M300 362 a7 7 0 1 1 -0.1 0 Z M296.5 372 h7 l2.5 18 h-12 Z" fill="#2A2350"/>
+<path d="M284 336 H292 V384 H284 Z" fill="#fff" opacity=".25"/>
+<rect x="120" y="286" width="150" height="3" rx="1.5" fill="#fff" opacity=".16"/>
+</svg>
+
+<!-- RAYS -->
+<svg id="rays" viewBox="0 0 600 600"><defs>
+<radialGradient id="rf" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFE9B5" stop-opacity=".9"/><stop offset=".6" stop-color="#FFD27A" stop-opacity=".25"/><stop offset="1" stop-color="#FFD27A" stop-opacity="0"/></radialGradient>
+<mask id="rm"><g fill="#fff">
+
+</g></mask>
+<filter id="bl"><feGaussianBlur stdDeviation="6"/></filter></defs>
+<g id="raysG" filter="url(#bl)" fill="url(#rf)"></g>
+</svg>
+
+<!-- SPARKLE -->
+<svg id="sparkle" viewBox="0 0 600 600"><defs>
+<radialGradient id="sg" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff"/><stop offset=".25" stop-color="#FFF1C9" stop-opacity=".8"/><stop offset="1" stop-color="#FFD27A" stop-opacity="0"/></radialGradient></defs>
+<circle cx="300" cy="300" r="120" fill="url(#sg)" opacity=".7"/>
+<path d="M300 40 Q312 288 560 300 Q312 312 300 560 Q288 312 40 300 Q288 288 300 40 Z" fill="#FFF7DF"/>
+</svg>
+<script>
+const g=document.getElementById('raysG');let s='';
+for(let i=0;i<16;i++){const a=i*22.5*Math.PI/180;const w=(i%2?3:5)*Math.PI/180;const r=290;
+const x1=300+Math.cos(a-w)*r,y1=300+Math.sin(a-w)*r,x2=300+Math.cos(a+w)*r,y2=300+Math.sin(a+w)*r;
+s+=`<path d="M300 300 L${x1} ${y1} L${x2} ${y2} Z" opacity="${i%2?0.5:0.8}"/>`;}
+g.innerHTML=s;
+</script>
+</body></html>
