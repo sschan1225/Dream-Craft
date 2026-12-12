@@ -241,6 +241,20 @@ namespace DreamCraft.Game
             ShowToast($"환영 선물로 {CraftingDatabase.DisplayName(id)} 친구가 왔어요! 가방에서 섬에 놓아주세요");
         }
 
+        /// <summary>테스트용: 보상 상자 하나 추가 (쌓인 상자 / 한번에 열기 확인용)</summary>
+        public void DebugAddBox()
+        {
+            string key = "debug-" + DateTime.Now.Ticks;
+            Data.rewardBoxes.Add(new PendingReward
+            {
+                day = "0000-debug-" + DateTime.Now.Ticks, // 실제 날짜보다 앞이라 "오늘 보상 받음" 기록에 영향 없음
+                materials = RewardCalculator.Calculate(TimeSpan.FromHours(8), key),
+                items = RewardCalculator.BoxItems(TimeSpan.FromHours(8), key),
+                streak = Data.streak,
+            });
+            Save(); NotifyChanged();
+        }
+
         public void DebugResetAll()
         {
             Lock.EndLock();

@@ -862,6 +862,7 @@ namespace DreamCraft.UI
             F.Button(r1.transform, "+1시간", () => _app.DebugAdvance(TimeSpan.FromHours(1)), F.ButtonStyle.Glass, 30, 34);
             var r2 = F.HRow(card, 96, 14);
             F.Button(r2.transform, "재료 +10", DebugGiveMaterials, F.ButtonStyle.Glass, 30, 34);
+            F.Button(r2.transform, "상자 +1", () => { _app.DebugAddBox(); RefreshAll(); }, F.ButtonStyle.Glass, 30, 34);
             var reset = F.Button(r2.transform, "데이터 초기화", () => { _app.DebugResetAll(); LoadDraftFromData(); RefreshAll(); }, F.ButtonStyle.Glass, 30, 34);
             reset.GetComponentInChildren<Text>().color = F.Rose;
         }
