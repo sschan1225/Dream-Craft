@@ -11,7 +11,7 @@ namespace DreamCraft.World
     {
         private static readonly Dictionary<Color, Material> MatCache = new Dictionary<Color, Material>();
         private static Material _baseMat;
-        private static Mesh _coneMesh;
+        private static readonly Dictionary<int, Mesh> ConeMeshes = new Dictionary<int, Mesh>();
 
         public static readonly Color Grass = new Color(0.45f, 0.72f, 0.35f);
         static readonly Color Bark = new Color(0.45f, 0.30f, 0.18f);
@@ -42,8 +42,68 @@ namespace DreamCraft.World
             return m;
         }
 
+        /// <summary>아이템별 목표 높이 (외부 3D 모델 크기를 맞출 때 사용)</summary>
+        private static float TargetHeight(string itemId)
+        {
+            switch (itemId)
+            {
+                case "pine_tree": return 2.2f;
+                case "bush": return 0.7f;
+                case "rock": return 0.6f;
+                case "mushroom": return 0.45f;
+                case "log_bench": return 0.5f;
+                case "torch": return 1.2f;
+                default: return 1f;
+            }
+        }
+
+        /// <summary>
+        /// Resources/Models/{itemId} 에 3D 모델(FBX 등)이 있으면 그걸 쓰고, 없으면 코드로 만든 임시 모델을 써요.
+        /// 동물은 잠자는 모션 때문에 지금은 코드 모델을 써요.
+        /// </summary>
+        private static GameObject TryBuildFromAsset(string itemId)
+        {
+            var prefab = Resources.Load<GameObject>("Models/" + itemId);
+            if (prefab == null) return null;
+            var root = new GameObject(itemId);
+            var model = Object.Instantiate(prefab, root.transform, false);
+            model.name = "Model";
+            foreach (var c in model.GetComponentsInChildren<Collider>()) Object.Destroy(c);
+
+            // 크기와 바닥 높이 맞추기
+            var renderers = model.GetComponentsInChildren<Renderer>();
+            if (renderers.Length > 0)
+            {
+                var b = renderers[0].bounds;
+                foreach (var r in renderers) b.Encapsulate(r.bounds);
+                float scale = b.size.y > 0.001f ? TargetHeight(itemId) / b.size.y : 1f;
+                model.transform.localScale *= scale;
+                b = renderers[0].bounds;
+                foreach (var r in renderers) b.Encapsulate(r.bounds);
+                model.transform.position += new Vector3(root.transform.position.x - b.center.x, root.transform.position.y - b.min.y, root.transform.position.z - b.center.z);
+            }
+            if (itemId == "torch") AddTorchLight(root, new Vector3(0, TargetHeight(itemId) * 0.95f, 0));
+            AddBoundsCollider(root);
+            return root;
+        }
+
+        private static void AddTorchLight(GameObject root, Vector3 pos)
+        {
+            var lightGo = new GameObject("Light");
+            lightGo.transform.SetParent(root.transform, false);
+            lightGo.transform.localPosition = pos;
+            var l = lightGo.AddComponent<Light>();
+            l.type = LightType.Point; l.color = Flame; l.range = 5f; l.intensity = 1.8f;
+            lightGo.AddComponent<Flicker>();
+        }
+
         public static GameObject Build(string itemId)
         {
+            if (itemId != "panda" && itemId != "tiger")
+            {
+                var fromAsset = TryBuildFromAsset(itemId);
+                if (fromAsset != null) return fromAsset;
+            }
             var root = new GameObject(itemId);
             switch (itemId)
             {
@@ -59,8 +119,12 @@ namespace DreamCraft.World
                     Part(root, PrimitiveType.Sphere, BushGreen, new Vector3(-0.25f, 0.22f, -0.15f), new Vector3(0.45f, 0.4f, 0.45f));
                     break;
                 case "rock":
-                    Part(root, PrimitiveType.Cube, RockGray, new Vector3(0, 0.25f, 0), new Vector3(0.8f, 0.5f, 0.6f), new Vector3(10, 25, 8));
-                    Part(root, PrimitiveType.Cube, RockGray * 0.9f, new Vector3(0.3f, 0.15f, 0.25f), new Vector3(0.4f, 0.3f, 0.35f), new Vector3(-12, 50, 15));
+                {
+                    var big = RockObject(root.transform, RockGray, 11);
+                    big.localPosition = new Vector3(0, 0.2f, 0); big.localScale = new Vector3(0.55f, 0.4f, 0.45f);
+                    var small = RockObject(root.transform, RockGray * 0.88f, 23);
+                    small.localPosition = new Vector3(0.38f, 0.1f, 0.22f); small.localScale = new Vector3(0.25f, 0.2f, 0.22f);
+                }
                     break;
                 case "mushroom":
                     Part(root, PrimitiveType.Cylinder, Cream, new Vector3(0, 0.15f, 0), new Vector3(0.15f, 0.15f, 0.15f));
@@ -74,11 +138,7 @@ namespace DreamCraft.World
                 case "torch":
                     Part(root, PrimitiveType.Cylinder, Bark, new Vector3(0, 0.45f, 0), new Vector3(0.1f, 0.45f, 0.1f));
                     Part(root, PrimitiveType.Sphere, Flame, new Vector3(0, 1.0f, 0), new Vector3(0.2f, 0.28f, 0.2f));
-                    var lightGo = new GameObject("Light");
-                    lightGo.transform.SetParent(root.transform, false);
-                    lightGo.transform.localPosition = new Vector3(0, 1.1f, 0);
-                    var l = lightGo.AddComponent<Light>();
-                    l.type = LightType.Point; l.color = Flame; l.range = 4f; l.intensity = 1.5f;
+                    AddTorchLight(root, new Vector3(0, 1.1f, 0));
                     break;
                 case "panda":
                 {
@@ -162,15 +222,76 @@ namespace DreamCraft.World
             go.transform.SetParent(root.transform, false);
             go.transform.localPosition = basePos;
             go.transform.localScale = new Vector3(radius, height, radius);
-            go.AddComponent<MeshFilter>().sharedMesh = ConeMesh();
+            go.AddComponent<MeshFilter>().sharedMesh = ConeMesh(6);
             go.AddComponent<MeshRenderer>().sharedMaterial = Mat(c);
         }
 
-        /// <summary>반지름 1, 높이 1의 6각 로우폴리 원뿔 (면마다 정점을 따로 둬서 각진 느낌)</summary>
-        private static Mesh ConeMesh()
+        /// <summary>반지름 1·높이 1 원뿔 오브젝트 (풀잎 등 장식용)</summary>
+        public static Transform ConeObject(Transform parent, Color c, int sides)
         {
-            if (_coneMesh != null) return _coneMesh;
-            const int sides = 6;
+            var go = new GameObject("Cone");
+            go.transform.SetParent(parent, false);
+            go.AddComponent<MeshFilter>().sharedMesh = ConeMesh(sides);
+            go.AddComponent<MeshRenderer>().sharedMaterial = Mat(c);
+            return go.transform;
+        }
+
+        /// <summary>울퉁불퉁한 로우폴리 돌 (반지름 약 1)</summary>
+        public static Transform RockObject(Transform parent, Color c, int seed)
+        {
+            var go = new GameObject("Rock");
+            go.transform.SetParent(parent, false);
+            go.AddComponent<MeshFilter>().sharedMesh = RockMesh(seed % 8);
+            go.AddComponent<MeshRenderer>().sharedMaterial = Mat(c);
+            return go.transform;
+        }
+
+        private static readonly Dictionary<int, Mesh> RockMeshes = new Dictionary<int, Mesh>();
+
+        private static Mesh RockMesh(int variant)
+        {
+            if (RockMeshes.TryGetValue(variant, out var m)) return m;
+            // 정이십면체 꼭짓점을 랜덤하게 흔들어서 각진 돌 모양
+            float t = (1f + Mathf.Sqrt(5f)) / 2f;
+            var v = new List<Vector3>
+            {
+                new Vector3(-1, t, 0), new Vector3(1, t, 0), new Vector3(-1, -t, 0), new Vector3(1, -t, 0),
+                new Vector3(0, -1, t), new Vector3(0, 1, t), new Vector3(0, -1, -t), new Vector3(0, 1, -t),
+                new Vector3(t, 0, -1), new Vector3(t, 0, 1), new Vector3(-t, 0, -1), new Vector3(-t, 0, 1),
+            };
+            int[] f =
+            {
+                0,11,5, 0,5,1, 0,1,7, 0,7,10, 0,10,11, 1,5,9, 5,11,4, 11,10,2, 10,7,6, 7,1,8,
+                3,9,4, 3,4,2, 3,2,6, 3,6,8, 3,8,9, 4,9,5, 2,4,11, 6,2,10, 8,6,7, 9,8,1,
+            };
+            var rng = new System.Random(variant * 97 + 13);
+            for (int i = 0; i < v.Count; i++)
+            {
+                var p = v[i].normalized * (0.8f + (float)rng.NextDouble() * 0.4f);
+                if (p.y < -0.3f) p.y = -0.3f - (p.y + 0.3f) * 0.2f; // 바닥은 평평하게
+                v[i] = p;
+            }
+            var verts = new List<Vector3>();
+            var tris = new List<int>();
+            for (int i = 0; i < f.Length; i += 3)
+            {
+                int b = verts.Count;
+                verts.Add(v[f[i]]); verts.Add(v[f[i + 1]]); verts.Add(v[f[i + 2]]); // 바깥쪽이 앞면
+                tris.Add(b); tris.Add(b + 1); tris.Add(b + 2);
+            }
+            m = new Mesh { name = "LowPolyRock" };
+            m.SetVertices(verts);
+            m.SetTriangles(tris, 0);
+            m.RecalculateNormals();
+            m.RecalculateBounds();
+            RockMeshes[variant] = m;
+            return m;
+        }
+
+        /// <summary>반지름 1, 높이 1의 로우폴리 원뿔 (면마다 정점을 따로 둬서 각진 느낌)</summary>
+        private static Mesh ConeMesh(int sides)
+        {
+            if (ConeMeshes.TryGetValue(sides, out var cached)) return cached;
             var verts = new List<Vector3>();
             var tris = new List<int>();
             var apex = new Vector3(0, 1, 0);
@@ -186,12 +307,13 @@ namespace DreamCraft.World
                 verts.Add(p0); verts.Add(p1); verts.Add(Vector3.zero); // 바닥
                 tris.Add(v); tris.Add(v + 1); tris.Add(v + 2);
             }
-            _coneMesh = new Mesh { name = "LowPolyCone" };
-            _coneMesh.SetVertices(verts);
-            _coneMesh.SetTriangles(tris, 0);
-            _coneMesh.RecalculateNormals();
-            _coneMesh.RecalculateBounds();
-            return _coneMesh;
+            var mesh = new Mesh { name = "LowPolyCone" + sides };
+            mesh.SetVertices(verts);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            ConeMeshes[sides] = mesh;
+            return mesh;
         }
 
         private static void AddBoundsCollider(GameObject root)
@@ -204,5 +326,13 @@ namespace DreamCraft.World
             col.center = root.transform.InverseTransformPoint(b.center);
             col.size = b.size;
         }
+    }
+
+    /// <summary>횃불 불빛이 일렁이게</summary>
+    public class Flicker : MonoBehaviour
+    {
+        private Light _l; private float _base; private float _seed;
+        private void Start() { _l = GetComponent<Light>(); _base = _l.intensity; _seed = Random.value * 10f; }
+        private void Update() { _l.intensity = _base * (0.85f + 0.15f * Mathf.PerlinNoise(Time.time * 3f, _seed)); }
     }
 }

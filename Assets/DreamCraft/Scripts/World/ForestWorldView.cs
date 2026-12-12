@@ -50,27 +50,16 @@ namespace DreamCraft.World
             Rebuild();
         }
 
+        private FloatingIsland _island;
+
         private void BuildEnvironment()
         {
-            // 땅 (탭 위치를 찾기 위한 콜라이더 포함)
-            var ground = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            ground.name = "Ground";
-            ground.transform.SetParent(transform, false);
-            ground.transform.localScale = new Vector3(WorldRadius * 2f, 0.1f, WorldRadius * 2f);
-            ground.transform.localPosition = new Vector3(0, -0.1f, 0);
-            Destroy(ground.GetComponent<Collider>());
-            var box = ground.AddComponent<BoxCollider>(); // 원기둥 기본 콜라이더(캡슐)는 바닥이 둥글어서 박스로 교체
-            box.size = new Vector3(1f, 2f, 1f);
-            ground.GetComponent<Renderer>().sharedMaterial = LowPolyModels.Mat(LowPolyModels.Grass);
-
-            // 흙 테두리
-            var dirt = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            dirt.name = "Dirt";
-            Destroy(dirt.GetComponent<Collider>());
-            dirt.transform.SetParent(transform, false);
-            dirt.transform.localScale = new Vector3(WorldRadius * 2f + 0.2f, 0.6f, WorldRadius * 2f + 0.2f);
-            dirt.transform.localPosition = new Vector3(0, -0.75f, 0);
-            dirt.GetComponent<Renderer>().sharedMaterial = LowPolyModels.Mat(new Color(0.42f, 0.30f, 0.20f));
+            // 밤하늘에 떠 있는 숲 섬 (울퉁불퉁한 잔디 + 흙/바위층 + 풀·꽃·반딧불)
+            var islandGo = new GameObject("FloatingIsland");
+            islandGo.transform.SetParent(transform, false);
+            _island = islandGo.AddComponent<FloatingIsland>();
+            _island.Radius = WorldRadius;
+            _island.Build();
 
             _itemsRoot = new GameObject("Items").transform;
             _itemsRoot.SetParent(transform, false);
@@ -89,7 +78,7 @@ namespace DreamCraft.World
         {
             var go = LowPolyModels.Build(p.itemId);
             go.transform.SetParent(_itemsRoot, false);
-            go.transform.localPosition = new Vector3(p.x, 0, p.z);
+            go.transform.localPosition = new Vector3(p.x, _island.HeightAt(p.x, p.z), p.z);
             go.transform.localEulerAngles = new Vector3(0, p.rotY, 0);
             go.AddComponent<PlacedItemTag>().Placement = p;
             var animal = go.GetComponent<AnimalSleep>();
@@ -114,15 +103,17 @@ namespace DreamCraft.World
 
         /// <summary>
         /// "잠금 포기" 10초 연출: 숲을 한 바퀴 둘러보고, 마지막에 동물이 잠드는 모습을 비춰요.
-        /// 동물이 없으면 가장 최근에 놓은 물건, 아무것도 없으면 숲 가운데를 비춰요.
+        /// 동물이 여러 마리면 무작위, 동물이 없으면 무작위 물건, 아무것도 없으면 숲 가운데를 비춰요.
         /// </summary>
         public void PlayGiveUpCinematic(float duration, System.Action onEnd)
         {
             StopCinematic();
+            // 동물 중 무작위로 한 마리 (없으면 무작위 물건)
+            var animals = new List<GameObject>();
+            foreach (var go in _spawned) if (go != null && go.GetComponent<AnimalSleep>() != null) animals.Add(go);
             GameObject target = null;
-            for (int i = _spawned.Count - 1; i >= 0 && target == null; i--)
-                if (_spawned[i] != null && _spawned[i].GetComponent<AnimalSleep>() != null) target = _spawned[i];
-            if (target == null && _spawned.Count > 0) target = _spawned[_spawned.Count - 1];
+            if (animals.Count > 0) target = animals[Random.Range(0, animals.Count)];
+            else if (_spawned.Count > 0) target = _spawned[Random.Range(0, _spawned.Count)];
 
             var pos = target != null ? target.transform.localPosition : Vector3.zero;
             float facing = target != null ? target.transform.localEulerAngles.y : 0f;
