@@ -103,6 +103,35 @@ internal static class Program
         Check(!WorldEditor.TryPlace(d3, ThemeIds.Forest, "pine_tree", 1, 2, 0, out _), "no item to place");
         Check(WorldEditor.TryRemove(d3, ThemeIds.Forest, pl) && Inventory.Get(d3.items, "pine_tree") == 1, "remove returns item");
 
+        // --- 연속 보상 / 보너스 / 토템 ---
+        Check(RewardCalculator.BonusItems(3, "a").Count == 1 && CraftingDatabase.IsAnimal(RewardCalculator.BonusItems(3, "a")[0].id), "streak 3: animal");
+        Check(RewardCalculator.BonusItems(7, "a")[0].id == SpecialItems.MoonLantern, "streak 7: lantern");
+        Check(RewardCalculator.BonusItems(14, "b")[0].id == SpecialItems.MoonLantern, "streak 14: lantern again");
+        Check(RewardCalculator.BonusItems(10, "c").Count == 1 && CraftingDatabase.IsAnimal(RewardCalculator.BonusItems(10, "c")[0].id), "streak 10: animal (cycle)");
+        int bonusHits = 0;
+        for (int i = 0; i < 2000; i++) if (RewardCalculator.BonusItems(1, "day" + i).Count > 0) bonusHits++;
+        Check(bonusHits > 300 && bonusHits < 500, "bonus ~20% (" + bonusHits + "/2000)");
+        Check(RewardCalculator.Visitor(false, "x") == "", "no totem: no visitor");
+        int vis = 0;
+        for (int i = 0; i < 2000; i++) if (RewardCalculator.Visitor(true, "v" + i) != "") vis++;
+        Check(vis > 600 && vis < 800, "visitor ~35% (" + vis + "/2000)");
+
+        var sd = PlayerData.CreateNew(T(1, 12));
+        var sc = new SleepController(sd);
+        for (int day = 1; day <= 3; day++)
+        {
+            sc.Tick(T(day, 23, 30)); sc.Tick(T(day + 1, 7, 30)); sc.ClaimReward();
+        }
+        Check(sd.streak == 3, "3 nights in a row: streak 3");
+        sc.Tick(T(4, 23, 30)); sc.GiveUp(T(5, 1));
+        Check(sd.streak == 0, "give up resets streak");
+        sc.Tick(T(5, 23, 30)); sc.Tick(T(6, 7, 30));
+        Check(sd.streak == 1 && sd.pendingReward.streak == 1, "restart streak at 1");
+        sc.ClaimReward();
+        sc.Tick(T(7, 23, 30)); sc.Tick(T(8, 7, 30)); // 6일 밤은 건너뜀
+        Check(sd.streak == 1, "missed night resets streak");
+        Check(CraftingDatabase.Find(SpecialItems.Totem) != null && CraftingDatabase.DisplayName(SpecialItems.MoonLantern) == "달빛 랜턴", "specials findable");
+
         Console.WriteLine($"passed {_passed}, failed {_failed}");
         return _failed == 0 ? 0 : 1;
     }

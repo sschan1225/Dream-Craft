@@ -56,6 +56,7 @@ namespace DreamCraft.Core
             _data.lastHandledWindowStartTicks = winStart.Ticks;
 
             s.active = true;
+            _data.visitorItemId = ""; // 놀러 온 동물은 밤이 되면 돌아가요
             s.startTicks = now.Ticks;
             s.endTicks = winEnd.Ticks;
             s.windowStartTicks = winStart.Ticks;
@@ -68,6 +69,7 @@ namespace DreamCraft.Core
             var s = _data.session;
             if (!s.active) return;
             s.active = false;
+            _data.streak = 0; // 포기하면 연속 기록이 끊겨요
             AddLog(new DateTime(s.startTicks), now, success: false, rewarded: false);
         }
 
@@ -85,10 +87,21 @@ namespace DreamCraft.Core
 
             if (eligible)
             {
+                // 연속 성공: 어제도 성공했으면 +1, 아니면 1부터
+                string yesterday = DateTime.ParseExact(day, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)
+                    .AddDays(-1).ToString("yyyy-MM-dd");
+                _data.streak = _data.lastSuccessDay == yesterday ? _data.streak + 1 : 1;
+                _data.lastSuccessDay = day;
+
+                string visitor = RewardCalculator.Visitor(HasTotemPlaced(), day);
+                _data.visitorItemId = visitor;
                 _data.pendingReward = new PendingReward
                 {
                     day = day,
                     materials = RewardCalculator.Calculate(end - start, day),
+                    items = RewardCalculator.BonusItems(_data.streak, day),
+                    streak = _data.streak,
+                    visitorItemId = visitor,
                 };
             }
             AddLog(start, end, success: true, rewarded: eligible);
@@ -96,12 +109,20 @@ namespace DreamCraft.Core
 
         public bool HasPendingReward => _data.pendingReward.HasValue;
 
+        private bool HasTotemPlaced()
+        {
+            foreach (var w in _data.worlds)
+                foreach (var p in w.placements) if (p.itemId == SpecialItems.Totem) return true;
+            return false;
+        }
+
         /// <summary>"보상 받기" 버튼. 재료를 인벤토리에 넣고 오늘 보상 완료 처리.</summary>
         public bool ClaimReward()
         {
             var p = _data.pendingReward;
             if (!p.HasValue) return false;
             foreach (var m in p.materials) Inventory.Add(_data.materials, m.id, m.count);
+            if (p.items != null) foreach (var it in p.items) Inventory.Add(_data.items, it.id, it.count);
             _data.lastRewardDay = p.day;
             _data.pendingReward = new PendingReward();
             return true;

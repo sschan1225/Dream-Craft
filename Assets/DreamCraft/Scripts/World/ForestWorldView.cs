@@ -9,6 +9,12 @@ namespace DreamCraft.World
         public Placement Placement;
     }
 
+    /// <summary>꿈 토템 덕분에 놀러 온 동물 (저장된 배치가 아님)</summary>
+    public class VisitorTag : MonoBehaviour
+    {
+        public string ItemId;
+    }
+
     /// <summary>
     /// 숲 테마 3D 월드: 땅을 만들고, 저장된 배치를 보여주고, 탭으로 놓기/치우기.
     /// </summary>
@@ -79,6 +85,53 @@ namespace DreamCraft.World
             var world = _data.GetWorld(_worldId);
             if (world == null) return;
             foreach (var p in world.placements) Spawn(p);
+            SpawnVisitor(world);
+        }
+
+        /// <summary>토템 근처 빈자리에 놀러 온 동물을 보여줘요. 머리 위엔 금빛 반짝임.</summary>
+        private void SpawnVisitor(WorldSave world)
+        {
+            if (string.IsNullOrEmpty(_data.visitorItemId)) return;
+            Placement totem = null;
+            foreach (var p in world.placements) if (p.itemId == SpecialItems.Totem) { totem = p; break; }
+            if (totem == null) return;
+            if (_data.visitorX == 0 && _data.visitorZ == 0)
+            {
+                // 토템 둘레에서 다른 물건과 겹치지 않는 자리 찾기
+                for (int i = 0; i < 12; i++)
+                {
+                    float a = i * 30f * Mathf.Deg2Rad, r = 1.8f + (i % 3) * 0.6f;
+                    float x = totem.x + Mathf.Cos(a) * r, z = totem.z + Mathf.Sin(a) * r;
+                    if (new Vector2(x, z).magnitude > WorldRadius - 1f) continue;
+                    bool free = true;
+                    foreach (var p in world.placements) if (new Vector2(p.x - x, p.z - z).magnitude < 1.2f) { free = false; break; }
+                    if (!free) continue;
+                    _data.visitorX = x; _data.visitorZ = z;
+                    _data.visitorRotY = Mathf.Atan2(totem.x - x, totem.z - z) * Mathf.Rad2Deg; // 토템을 바라보게
+                    break;
+                }
+                if (_data.visitorX == 0 && _data.visitorZ == 0) { _data.visitorX = totem.x + 1.5f; _data.visitorZ = totem.z; }
+            }
+            var go = LowPolyModels.Build(_data.visitorItemId, 0);
+            go.name = "Visitor";
+            go.transform.SetParent(_itemsRoot, false);
+            go.transform.localPosition = new Vector3(_data.visitorX, _island.HeightAt(_data.visitorX, _data.visitorZ), _data.visitorZ);
+            go.transform.localEulerAngles = new Vector3(0, _data.visitorRotY, 0);
+            go.AddComponent<VisitorTag>().ItemId = _data.visitorItemId;
+            var animal = go.GetComponent<SleepableAnimal>();
+            if (animal != null) animal.WakeInstant();
+            // 머리 위 반짝임
+            var sparkle = new GameObject("VisitorSparkle");
+            sparkle.transform.SetParent(go.transform, false);
+            float top = 1.2f;
+            foreach (var r in go.GetComponentsInChildren<Renderer>()) top = Mathf.Max(top, r.bounds.max.y - go.transform.position.y + 0.35f);
+            sparkle.transform.localPosition = new Vector3(0, top, 0);
+            var sr = sparkle.AddComponent<SpriteRenderer>();
+            sr.sprite = UI.UIFactory.GlowSprite;
+            sr.color = new Color(1f, 0.85f, 0.45f, 0.9f);
+            sparkle.transform.localScale = Vector3.one * 0.45f;
+            sparkle.AddComponent<FloatingSparkle>();
+            _spawned.Add(go);
         }
 
         private void Spawn(Placement p)
@@ -175,6 +228,12 @@ namespace DreamCraft.World
                     return;
                 }
                 // 놓인 물건 탭 → 선택 (돌리기/가방에 넣기), 빈 땅 탭 → 선택 해제
+                var visitor = hit.collider.GetComponentInParent<VisitorTag>();
+                if (visitor != null)
+                {
+                    OnMessage?.Invoke($"{CraftingDatabase.DisplayName(visitor.ItemId)}가 꿈 토템을 보고 놀러 왔어요! 오늘 밤 잠금이 시작되면 돌아가요");
+                    return;
+                }
                 var picked = hit.collider.GetComponentInParent<PlacedItemTag>();
                 if (picked != null) Select(picked); else Deselect();
                 return;
@@ -501,6 +560,21 @@ namespace DreamCraft.World
             _selected.transform.localPosition = new Vector3(x, _island.HeightAt(x, z), z);
             if (_selectRing != null) _selectRing.transform.position = _selected.transform.position + Vector3.up * 0.06f;
             OnChanged?.Invoke(); // 저장
+        }
+    }
+
+    /// <summary>위아래로 둥실 + 깜빡이는 반짝임 (카메라를 바라봄)</summary>
+    public class FloatingSparkle : MonoBehaviour
+    {
+        private Vector3 _base; private SpriteRenderer _sr;
+        private void Start() { _base = transform.localPosition; _sr = GetComponent<SpriteRenderer>(); }
+        private void Update()
+        {
+            float t = Time.time;
+            transform.localPosition = _base + Vector3.up * Mathf.Sin(t * 2f) * 0.12f;
+            var cam = Camera.main;
+            if (cam != null) transform.rotation = cam.transform.rotation;
+            if (_sr != null) { var c = _sr.color; c.a = 0.55f + 0.4f * Mathf.Sin(t * 3.3f); _sr.color = c; }
         }
     }
 }

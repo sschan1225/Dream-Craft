@@ -465,6 +465,7 @@ namespace DreamCraft.UI
 
             ScheduleCard(c, d);
             AutoLockCard(c, d);
+            StreakCard(c, d, now);
 
             SectionTitle(c, "보관함", "INVENTORY");
             MaterialTiles(c, d);
@@ -485,7 +486,7 @@ namespace DreamCraft.UI
         private void RewardHero(Transform c, PlayerData d)
         {
             var card = F.MakeRounded(F.Panel(c, "RewardHero", F.Gold), F.CardRadius);
-            F.Size(card, 560);
+            F.Size(card, 630);
             card.gameObject.AddComponent<RectMask2D>();
 
             // 은은한 빛 (오른쪽 위에서 퍼짐)
@@ -513,12 +514,33 @@ namespace DreamCraft.UI
             F.Size(F.Label(text, F.Spaced("REWARD"), 26, F.WithAlpha(F.TextOnGold, 0.7f), TextAnchor.MiddleLeft, W.Bold), 40);
             F.Size(F.Label(text, "재료 상자가\n도착했어요", 64, F.TextOnGold, TextAnchor.UpperLeft, W.Bold), 170);
             int total = 0;
-            foreach (var e in d.pendingReward.materials) total += e.count;
+            var pr = d.pendingReward;
+            foreach (var e in pr.materials) total += e.count;
             F.Size(F.Label(text, $"어젯밤 끝까지 지켜서 받은 선물 · 재료 {total}개", 30, F.WithAlpha(F.TextOnGold, 0.75f)), 50);
+            // 재료 말고 더 들어 있는 것: 연속 기록, 보너스 아이템, 놀러 온 동물
+            var extras = F.HRow(text, 58, 10, false);
+            if (pr.streak >= 2) HeroChip(extras.transform, $"{pr.streak}일 연속");
+            foreach (var it in pr.items) HeroChip(extras.transform, "+ " + CraftingDatabase.DisplayName(it.id), strong: true);
+            if (!string.IsNullOrEmpty(pr.visitorItemId)) HeroChip(extras.transform, CraftingDatabase.DisplayName(pr.visitorItemId) + " 놀러 옴");
             var flex = F.Rect(text, "Flex"); flex.gameObject.AddComponent<LayoutElement>().flexibleHeight = 1;
             var btn = F.Button(text, "상자 열기", _app.ClaimReward, F.ButtonStyle.Primary, 40, F.PillRadius);
             btn.image.color = F.TextOnGold;
             F.Size(btn, 130);
+        }
+
+        /// <summary>보상 카드 안의 작은 알약 표시 (연속 기록, 보너스 아이템 등)</summary>
+        private static void HeroChip(Transform parent, string text, bool strong = false)
+        {
+            var chip = F.MakeRounded(F.Panel(parent, "Chip", strong ? F.TextOnGold : F.WithAlpha(F.TextOnGold, 0.12f)), 22f);
+            chip.raycastTarget = false;
+            var h = chip.gameObject.AddComponent<HorizontalLayoutGroup>();
+            h.padding = new RectOffset(22, 22, 0, 0);
+            h.childAlignment = TextAnchor.MiddleCenter;
+            h.childControlWidth = h.childControlHeight = true;
+            h.childForceExpandWidth = false; h.childForceExpandHeight = true;
+            chip.gameObject.AddComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var t = F.Label(chip.transform, text, 26, strong ? F.Gold : F.TextOnGold, TextAnchor.MiddleCenter, W.Bold);
+            t.horizontalOverflow = HorizontalWrapMode.Overflow;
         }
 
         private static void Sparkle(Transform parent, Vector2 pos, float size)
@@ -662,6 +684,45 @@ namespace DreamCraft.UI
 
         private static int Wrap(int minutes) => ((minutes % 1440) + 1440) % 1440;
 
+        /// <summary>연속 성공 카드: 7칸 중 지금까지 채운 칸, 3일째(동물)와 7일째(달빛 랜턴)는 금빛 표시</summary>
+        private static void StreakCard(Transform c, PlayerData d, DateTime now)
+        {
+            string today = SleepRules.RewardDayKey(now), yesterday = SleepRules.RewardDayKey(now.AddDays(-1));
+            int streak = d.lastSuccessDay == today || d.lastSuccessDay == yesterday ? d.streak : 0;
+            int inCycle = streak <= 0 ? 0 : (streak - 1) % RewardCalculator.StreakSpecialDay + 1;
+
+            var card = F.GlassCard(c, 44, 22);
+            var head = F.HRow(card, 56, 0, false);
+            F.Size(F.Label(head.transform, streak > 0 ? $"연속 {streak}일째" : "연속 기록", 38, F.TextPrimary, TextAnchor.MiddleLeft, W.Semi), -1, 400);
+            F.Spacer(head.transform);
+            F.Size(F.Label(head.transform, F.Spaced("STREAK"), 22, F.TextMuted, TextAnchor.MiddleRight, W.Semi), -1, 200);
+
+            var row = F.HRow(card, 120, 0);
+            for (int i = 1; i <= RewardCalculator.StreakSpecialDay; i++)
+            {
+                bool done = i <= inCycle;
+                bool special = i == RewardCalculator.StreakAnimalDay || i == RewardCalculator.StreakSpecialDay;
+                var cell = F.Rect(row.transform, "Day" + i);
+                var dot = F.Circle(cell, "Dot", done ? (special ? F.Gold : F.Lavender) : new Color(1, 1, 1, 0.08f), 64);
+                F.Anchor(dot.rectTransform, new Vector2(0.5f, 1f), new Vector2(64, 64), Vector2.zero);
+                if (special && !done)
+                {
+                    var ring = F.Panel(dot.transform, "Ring", F.WithAlpha(F.Gold, 0.8f));
+                    ring.sprite = F.RingSprite; ring.raycastTarget = false;
+                    F.Stretch(ring.rectTransform);
+                }
+                var num = F.Label(dot.transform, i.ToString(), 26, done ? (special ? F.TextOnGold : Color.white) : F.TextMuted, TextAnchor.MiddleCenter, W.Semi);
+                F.Stretch(num.rectTransform);
+                string cap = i == RewardCalculator.StreakAnimalDay ? "동물" : i == RewardCalculator.StreakSpecialDay ? "랜턴" : "";
+                if (cap != "")
+                {
+                    var l = F.Label(cell, cap, 22, F.Gold, TextAnchor.MiddleCenter, W.Semi);
+                    F.Anchor(l.rectTransform, new Vector2(0.5f, 0f), new Vector2(100, 40), Vector2.zero);
+                }
+            }
+            F.Size(F.Label(card, "3일 연속이면 동물, 7일 연속이면 잠으로만 얻는 달빛 랜턴을 받아요", 28, F.TextMuted), 44);
+        }
+
         private void AutoLockCard(Transform c, PlayerData d)
         {
             var card = F.MakeRounded(F.Panel(c, "AutoLock", F.Glass), F.CardRadius);
@@ -804,12 +865,6 @@ namespace DreamCraft.UI
         }
 
         // ---------- 제작 ----------
-        private static bool IsAnimal(Recipe r)
-        {
-            foreach (var e in r.Cost) if (e.id == MaterialIds.Moonshard) return true;
-            return false;
-        }
-
         private void BuildCraft()
         {
             var c = _craftContent;
@@ -850,10 +905,59 @@ namespace DreamCraft.UI
             g.constraintCount = 2;
             foreach (var r in CraftingDatabase.All)
             {
-                bool animal = IsAnimal(r);
+                bool animal = CraftingDatabase.IsAnimal(r);
                 if (_filter == CraftFilter.Nature && animal) continue;
                 if (_filter == CraftFilter.Animal && !animal) continue;
                 CraftCard(grid, d, r);
+            }
+
+            // 특별 아이템 (제작 불가: 유료 / 잠으로만)
+            if (_filter != CraftFilter.Nature)
+            {
+                SectionTitle(c, "특별 아이템", "SPECIAL");
+                SpecialCard(c, d, SpecialItems.Totem, "섬에 두면 잠금에 성공한 아침, 동물이 놀러 올 수 있어요",
+                    $"구매 · {_app.Purchases.PriceText(SpecialItems.Totem)}", () => _app.Buy(SpecialItems.Totem));
+                SpecialCard(c, d, SpecialItems.MoonLantern, "7일 연속으로 잠금을 지키면 받을 수 있어요", null, null);
+            }
+        }
+
+        private void SpecialCard(Transform c, PlayerData d, string itemId, string desc, string buttonText, UnityEngine.Events.UnityAction onBuy)
+        {
+            var card = F.MakeRounded(F.Panel(c, "Special:" + itemId, F.Glass), 44f);
+            F.AddOutline(card, 44f, F.WithAlpha(F.Gold, 0.35f));
+            F.Size(card, 300);
+            var h = card.gameObject.AddComponent<HorizontalLayoutGroup>();
+            h.padding = new RectOffset(24, 36, 24, 24); h.spacing = 28;
+            h.childAlignment = TextAnchor.MiddleLeft;
+            h.childControlWidth = h.childControlHeight = true;
+            h.childForceExpandWidth = false; h.childForceExpandHeight = true;
+
+            var thumb = F.MakeRounded(F.Panel(card.transform, "Thumb", new Color(1, 1, 1, 0.05f)), 32f);
+            F.Size(thumb, -1, 252);
+            var tex = ItemThumbnails.Get(itemId);
+            if (tex != null)
+            {
+                var img = F.Rect(thumb.transform, "Model");
+                F.Stretch(img, 6, 6, 6, 6);
+                var raw = img.gameObject.AddComponent<RawImage>();
+                raw.texture = tex; raw.raycastTarget = false;
+            }
+            var col = F.Rect(card.transform, "Info");
+            F.Size(col, -1, -1, 1);
+            var v = F.VList(col, 6);
+            v.childAlignment = TextAnchor.MiddleLeft;
+            int owned = Inventory.Get(d.items, itemId);
+            F.Size(F.Label(col, CraftingDatabase.DisplayName(itemId) + (owned > 0 ? $"  ·  보유 {owned}" : ""), 38, F.TextPrimary, TextAnchor.MiddleLeft, W.Semi), 54);
+            F.Size(F.Label(col, desc, 27, F.TextMuted), 76);
+            if (onBuy != null)
+            {
+                var b = F.Button(col, buttonText, onBuy, F.ButtonStyle.Gold, 30, F.PillRadius);
+                F.Size(b, 84);
+            }
+            else
+            {
+                var tag = F.Label(col, F.Spaced("SLEEP ONLY"), 22, F.Gold, TextAnchor.MiddleLeft, W.Semi);
+                F.Size(tag, 40);
             }
         }
 
@@ -976,7 +1080,7 @@ namespace DreamCraft.UI
             g.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
             g.constraintCount = 4;
             int shown = 0;
-            foreach (var r in CraftingDatabase.All)
+            foreach (var r in CraftingDatabase.Everything)
             {
                 int n = Inventory.Get(d.items, r.ItemId);
                 if (n <= 0) continue;
@@ -1031,7 +1135,7 @@ namespace DreamCraft.UI
 
         private static bool HasAnyItem(PlayerData d)
         {
-            foreach (var r in CraftingDatabase.All) if (Inventory.Get(d.items, r.ItemId) > 0) return true;
+            foreach (var r in CraftingDatabase.Everything) if (Inventory.Get(d.items, r.ItemId) > 0) return true;
             return false;
         }
 

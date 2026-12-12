@@ -344,6 +344,52 @@ namespace DreamCraft.World
                     anim.Setup(body, head, new[] { e1.transform, e2.transform }, legs.ToArray(), bodyDrop: 0.2f, headDrop: 0.22f, zzzHeight: 1.05f);
                     break;
                 }
+                case "totem": // 꿈 토템: 동물을 부르는 나무 기둥 (유료 아이템)
+                {
+                    var wood = new Color(0.45f, 0.30f, 0.24f);
+                    var lav = new Color(0.60f, 0.52f, 0.92f);
+                    var gold = new Color(1f, 0.80f, 0.42f);
+                    Part(root, PrimitiveType.Cube, wood * 0.8f, new Vector3(0, 0.08f, 0), new Vector3(0.62f, 0.16f, 0.62f));
+                    Part(root, PrimitiveType.Cube, wood, new Vector3(0, 0.42f, 0), new Vector3(0.46f, 0.52f, 0.46f));
+                    Part(root, PrimitiveType.Cube, lav, new Vector3(0, 0.95f, 0), new Vector3(0.5f, 0.5f, 0.5f));
+                    Part(root, PrimitiveType.Cube, gold, new Vector3(0, 1.42f, 0), new Vector3(0.44f, 0.42f, 0.44f));
+                    // 날개
+                    Part(root, PrimitiveType.Cube, gold, new Vector3(-0.42f, 1.45f, 0), new Vector3(0.42f, 0.12f, 0.22f), new Vector3(0, 0, 18f));
+                    Part(root, PrimitiveType.Cube, gold, new Vector3(0.42f, 1.45f, 0), new Vector3(0.42f, 0.12f, 0.22f), new Vector3(0, 0, -18f));
+                    // 얼굴 (각 층마다 눈)
+                    foreach (var y in new[] { 0.5f, 1.02f, 1.46f })
+                    {
+                        Part(root, PrimitiveType.Sphere, Color.white, new Vector3(-0.1f, y, 0.23f), new Vector3(0.1f, 0.1f, 0.05f));
+                        Part(root, PrimitiveType.Sphere, Color.white, new Vector3(0.1f, y, 0.23f), new Vector3(0.1f, 0.1f, 0.05f));
+                        Part(root, PrimitiveType.Sphere, new Color(0.15f, 0.12f, 0.25f), new Vector3(-0.1f, y, 0.25f), new Vector3(0.05f, 0.05f, 0.03f));
+                        Part(root, PrimitiveType.Sphere, new Color(0.15f, 0.12f, 0.25f), new Vector3(0.1f, y, 0.25f), new Vector3(0.05f, 0.05f, 0.03f));
+                    }
+                    Part(root, PrimitiveType.Sphere, new Color(0.85f, 0.95f, 1f), new Vector3(0, 1.78f, 0), new Vector3(0.22f, 0.26f, 0.22f)); // 꿈 구슬
+                    var gl = new GameObject("Glow"); gl.transform.SetParent(root.transform, false); gl.transform.localPosition = new Vector3(0, 1.8f, 0);
+                    var l = gl.AddComponent<Light>(); l.type = LightType.Point; l.color = new Color(0.72f, 0.66f, 1f); l.range = 4f; l.intensity = 1.6f;
+                    gl.AddComponent<Flicker>();
+                    break;
+                }
+                case "moon_lantern": // 달빛 랜턴: 7일 연속 성공 보상
+                {
+                    var iron = new Color(0.20f, 0.18f, 0.28f);
+                    var glow = new Color(1f, 0.93f, 0.66f);
+                    Part(root, PrimitiveType.Cylinder, iron, new Vector3(0, 0.03f, 0), new Vector3(0.36f, 0.03f, 0.36f));
+                    Part(root, PrimitiveType.Cylinder, iron, new Vector3(0, 0.75f, 0), new Vector3(0.07f, 0.75f, 0.07f));
+                    Part(root, PrimitiveType.Cube, iron, new Vector3(0.2f, 1.48f, 0), new Vector3(0.44f, 0.05f, 0.05f));
+                    Part(root, PrimitiveType.Cylinder, iron, new Vector3(0.38f, 1.38f, 0), new Vector3(0.015f, 0.1f, 0.015f));
+                    Part(root, PrimitiveType.Cube, iron, new Vector3(0.38f, 1.24f, 0), new Vector3(0.24f, 0.04f, 0.24f));
+                    Part(root, PrimitiveType.Cube, glow, new Vector3(0.38f, 1.08f, 0), new Vector3(0.18f, 0.26f, 0.18f));
+                    Part(root, PrimitiveType.Cube, iron, new Vector3(0.38f, 0.93f, 0), new Vector3(0.22f, 0.04f, 0.22f));
+                    Part(root, PrimitiveType.Sphere, new Color(1f, 0.85f, 0.4f), new Vector3(0.38f, 1.32f, 0), new Vector3(0.12f, 0.08f, 0.12f));
+                    // 초승달 장식
+                    Part(root, PrimitiveType.Sphere, glow, new Vector3(0, 1.62f, 0), new Vector3(0.18f, 0.18f, 0.04f));
+                    Part(root, PrimitiveType.Sphere, iron, new Vector3(0.05f, 1.65f, 0.005f), new Vector3(0.15f, 0.15f, 0.045f));
+                    var gl = new GameObject("Light"); gl.transform.SetParent(root.transform, false); gl.transform.localPosition = new Vector3(0.38f, 1.08f, 0);
+                    var l = gl.AddComponent<Light>(); l.type = LightType.Point; l.color = glow; l.range = 5f; l.intensity = 2f;
+                    gl.AddComponent<Flicker>();
+                    break;
+                }
                 default:
                     Part(root, PrimitiveType.Cube, Color.magenta, new Vector3(0, 0.25f, 0), Vector3.one * 0.5f);
                     break;

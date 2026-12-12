@@ -43,6 +43,9 @@ namespace DreamCraft.Core
     {
         public string day = "";        // 보상 날짜 (yyyy-MM-dd)
         public List<CountEntry> materials = new List<CountEntry>();
+        public List<CountEntry> items = new List<CountEntry>();   // 보너스/연속 보상으로 받은 완성 아이템
+        public int streak;                                         // 이 보상으로 몇 일 연속 성공인지
+        public string visitorItemId = "";                          // 토템 덕분에 놀러 온 동물 (없으면 빈 값)
         public bool HasValue => !string.IsNullOrEmpty(day);
     }
 
@@ -75,6 +78,14 @@ namespace DreamCraft.Core
         public PendingReward pendingReward = new PendingReward();
 
         public List<SleepLogEntry> sleepLog = new List<SleepLogEntry>();
+
+        // 연속 성공 (보상을 받은 날 기준)
+        public int streak;
+        public string lastSuccessDay = "";
+
+        // 꿈 토템으로 놀러 온 동물 (다음 잠금이 시작되면 돌아감)
+        public string visitorItemId = "";
+        public float visitorX, visitorZ, visitorRotY;
 
         /// <summary>테스트 도구로 시간을 앞으로 감은 양 (개발용). 저장해둬야 다시 실행해도 잠금 시간이 꼬이지 않아요.</summary>
         public long debugOffsetTicks;
@@ -109,6 +120,10 @@ namespace DreamCraft.Core
             sleepLog ??= new List<SleepLogEntry>();
             worlds ??= new List<WorldSave>();
             lastRewardDay ??= "";
+            lastSuccessDay ??= "";
+            visitorItemId ??= "";
+            pendingReward.items ??= new List<CountEntry>();
+            pendingReward.visitorItemId ??= "";
             if (GetWorld(ThemeIds.Forest) == null) worlds.Add(new WorldSave { worldId = ThemeIds.Forest });
         }
 

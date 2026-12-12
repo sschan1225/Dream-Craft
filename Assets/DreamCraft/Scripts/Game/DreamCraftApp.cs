@@ -120,6 +120,7 @@ namespace DreamCraft.Game
             {
                 case SleepController.TickEvent.LockStarted:
                     Lock.BeginLock(Sleep.LockEnd);
+                    World.Rebuild(); // 놀러 온 동물은 돌아가요
                     Save(); NotifyChanged();
                     break;
                 case SleepController.TickEvent.LockCancelled:
@@ -130,12 +131,15 @@ namespace DreamCraft.Game
                 case SleepController.TickEvent.LockCompleted:
                     Lock.EndLock();
                     ShowToast(Sleep.HasPendingReward ? "잘 잤어요! 보상을 받아보세요" : "잠금 완료! (오늘 보상은 이미 받았어요)");
+                    if (!string.IsNullOrEmpty(Data.visitorItemId)) { Data.visitorX = Data.visitorZ = 0; World.Rebuild(); }
                     Save(); NotifyChanged();
                     break;
             }
         }
 
         // ---- UI에서 부르는 동작들 ----
+
+        public IPurchaseService Purchases { get; } = PurchaseServices.Create();
 
         public bool TrySetSchedule(SleepSchedule s)
         {
@@ -164,9 +168,24 @@ namespace DreamCraft.Game
             var mats = Data.pendingReward.materials;
             var parts = new System.Collections.Generic.List<string>();
             foreach (var m in mats) parts.Add($"{MaterialIds.DisplayName(m.id)} +{m.count}");
+            foreach (var it in Data.pendingReward.items) parts.Add($"{CraftingDatabase.DisplayName(it.id)}!");
             if (!Sleep.ClaimReward()) return;
             ShowToast("받았어요! " + string.Join(", ", parts));
             Save(); NotifyChanged();
+        }
+
+        /// <summary>유료 아이템 구매 (지금은 테스트용 결제 → 바로 지급)</summary>
+        public void Buy(string itemId)
+        {
+            Purchases.Buy(itemId, (ok, msg) =>
+            {
+                if (ok)
+                {
+                    Inventory.Add(Data.items, itemId, 1);
+                    Save(); NotifyChanged();
+                }
+                ShowToast(msg);
+            });
         }
 
         public void Craft(string itemId)

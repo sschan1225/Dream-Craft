@@ -35,6 +35,42 @@ namespace DreamCraft.Core
             return result;
         }
 
+        public const double BonusItemChance = 0.20;   // 보너스 완성 아이템
+        public const double BonusAnimalShare = 0.25;  // 보너스 중 동물 비율
+        public const double VisitorChance = 0.35;     // 꿈 토템이 있을 때 동물이 놀러 올 확률
+        public const int StreakAnimalDay = 3, StreakSpecialDay = 7;
+
+        /// <summary>
+        /// 재료 외 보상: 연속 3일째 → 동물 확정, 7일째 → 달빛 랜턴 확정 (7일마다 반복),
+        /// 그 외에는 20% 확률로 완성 아이템 하나 (자연 75% / 동물 25%).
+        /// </summary>
+        public static List<CountEntry> BonusItems(int streak, string dayKey)
+        {
+            var result = new List<CountEntry>();
+            var rng = new Random(StableHash(dayKey + "#bonus"));
+            int inCycle = streak <= 0 ? 0 : (streak - 1) % StreakSpecialDay + 1;
+            if (inCycle == StreakSpecialDay) Inventory.Add(result, SpecialItems.MoonLantern, 1);
+            else if (inCycle == StreakAnimalDay) Inventory.Add(result, Pick(rng, animals: true), 1);
+            else if (rng.NextDouble() < BonusItemChance)
+                Inventory.Add(result, Pick(rng, animals: rng.NextDouble() < BonusAnimalShare), 1);
+            return result;
+        }
+
+        /// <summary>꿈 토템이 섬에 있으면 일정 확률로 놀러 오는 동물 (없으면 빈 문자열)</summary>
+        public static string Visitor(bool hasTotem, string dayKey)
+        {
+            if (!hasTotem) return "";
+            var rng = new Random(StableHash(dayKey + "#visitor"));
+            return rng.NextDouble() < VisitorChance ? Pick(rng, animals: true) : "";
+        }
+
+        private static string Pick(Random rng, bool animals)
+        {
+            var pool = new List<string>();
+            foreach (var r in CraftingDatabase.All) if (CraftingDatabase.IsAnimal(r) == animals) pool.Add(r.ItemId);
+            return pool[rng.Next(pool.Count)];
+        }
+
         // string.GetHashCode()는 실행마다 달라질 수 있어서 직접 구현 (FNV-1a)
         public static int StableHash(string s)
         {

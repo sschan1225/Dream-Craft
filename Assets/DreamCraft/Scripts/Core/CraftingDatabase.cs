@@ -24,6 +24,12 @@ namespace DreamCraft.Core
         }
     }
 
+    public static class SpecialItems
+    {
+        public const string MoonLantern = "moon_lantern"; // 7일 연속 성공 보상
+        public const string Totem = "totem";              // 유료: 동물이 놀러 오게 함
+    }
+
     /// <summary>제작 레시피 목록. 베타는 숲 테마만.</summary>
     public static class CraftingDatabase
     {
@@ -45,11 +51,33 @@ namespace DreamCraft.Core
             new Recipe("chicken", "닭", ThemeIds.Forest, (MaterialIds.Leaf, 2), (MaterialIds.Wood, 1), (MaterialIds.Moonshard, 1)),
         };
 
+        /// <summary>제작할 수 없는 특별 아이템 (잠으로만 얻는 보상, 유료 아이템)</summary>
+        public static readonly Recipe[] Specials =
+        {
+            new Recipe(SpecialItems.MoonLantern, "달빛 랜턴", ThemeIds.Forest),
+            new Recipe(SpecialItems.Totem, "꿈 토템", ThemeIds.Forest),
+        };
+
+        /// <summary>가방/보너스에 나오는 모든 아이템 (제작 + 특별)</summary>
+        public static IEnumerable<Recipe> Everything
+        {
+            get { foreach (var r in All) yield return r; foreach (var r in Specials) yield return r; }
+        }
+
         public static Recipe Find(string itemId)
         {
             foreach (var r in All) if (r.ItemId == itemId) return r;
+            foreach (var r in Specials) if (r.ItemId == itemId) return r;
             return null;
         }
+
+        public static bool IsAnimal(Recipe r)
+        {
+            foreach (var e in r.Cost) if (e.id == MaterialIds.Moonshard) return true;
+            return false;
+        }
+
+        public static bool IsAnimal(string itemId) { var r = Find(itemId); return r != null && IsAnimal(r); }
 
         public static string DisplayName(string itemId) => Find(itemId)?.DisplayName ?? itemId;
 
