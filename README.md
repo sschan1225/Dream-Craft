@@ -25,3 +25,4 @@
 ## 사용한 무료 에셋
 - Kenney Nature Kit (CC0) – 나무, 덤불, 바위, 버섯, 통나무, 풀, 꽃 (`Assets/DreamCraft/Resources/Models`, `Decor`)
 - 주아체 Jua (SIL OFL) – `Assets/DreamCraft/Resources/Fonts`
+- 프리텐다드 Pretendard (SIL OFL) – `Assets/DreamCraft/Resources/Fonts`
