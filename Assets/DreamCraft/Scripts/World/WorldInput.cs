@@ -12,6 +12,11 @@ namespace DreamCraft.World
         public Transform Pivot;
         public Camera Cam;
         public System.Action<Vector2> OnTap;
+        /// <summary>누르는 순간 호출. true를 돌려주면 이번 드래그는 카메라 회전 대신 물건 옮기기에 써요.</summary>
+        public System.Func<Vector2, bool> OnPressStart;
+        public System.Action<Vector2> OnCaptureDrag, OnCaptureEnd;
+        public System.Action OnCaptureCancel;
+        private bool _capturing;
         public bool InputEnabled = true;
         /// <summary>잠금 중: 카메라가 숲을 천천히 돌아요</summary>
         public bool AutoOrbit;
@@ -108,6 +113,7 @@ namespace DreamCraft.World
                 if (t1.phase == TouchPhase.Began) _lastPinch = d;
                 _distance = Mathf.Clamp(_distance - (d - _lastPinch) * 0.03f, 6f, 45f);
                 _lastPinch = d;
+                if (_capturing) { _capturing = false; OnCaptureCancel?.Invoke(); }
                 _pointerDown = false; // 핀치 중엔 탭/회전 취소
                 return;
             }
@@ -128,12 +134,14 @@ namespace DreamCraft.World
                 _downOverUI = IsPointerOverUI();
                 _downPos = _lastPos = Input.mousePosition;
                 _downTime = Time.unscaledTime;
+                _capturing = !_downOverUI && OnPressStart != null && OnPressStart(Input.mousePosition);
             }
             else if (Input.GetMouseButton(0) && _pointerDown && !_downOverUI)
             {
                 Vector2 pos = Input.mousePosition;
                 if (!_dragging && Vector2.Distance(pos, _downPos) > Screen.dpi * 0.08f + 8f) _dragging = true;
-                if (_dragging)
+                if (_dragging && _capturing) OnCaptureDrag?.Invoke(pos);
+                else if (_dragging)
                 {
                     var delta = pos - _lastPos;
                     _yaw += delta.x * 0.25f;
@@ -144,6 +152,9 @@ namespace DreamCraft.World
             else if (Input.GetMouseButtonUp(0) && _pointerDown)
             {
                 _pointerDown = false;
+                if (_capturing && _dragging) { _capturing = false; OnCaptureEnd?.Invoke(Input.mousePosition); return; }
+                if (_capturing) OnCaptureCancel?.Invoke(); // 누르기만 하고 안 끌었음
+                _capturing = false;
                 if (!_dragging && !_downOverUI && Time.unscaledTime - _downTime < 0.4f)
                     OnTap?.Invoke(Input.mousePosition);
             }

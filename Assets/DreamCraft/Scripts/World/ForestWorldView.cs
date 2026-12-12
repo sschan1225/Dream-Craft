@@ -49,6 +49,10 @@ namespace DreamCraft.World
             Controls = gameObject.AddComponent<WorldInput>();
             Controls.Cam = cam; Controls.Pivot = pivot;
             Controls.OnTap = HandleTap;
+            Controls.OnPressStart = PressStart;
+            Controls.OnCaptureDrag = MoveDrag;
+            Controls.OnCaptureEnd = MoveEnd;
+            Controls.OnCaptureCancel = MoveCancel;
             Rebuild();
         }
 
@@ -430,6 +434,73 @@ namespace DreamCraft.World
         {
             // 안전장치: 끄는 도중 손을 뗐는데 끝 신호를 못 받았으면 정리
             if (_ghost != null && !_pending && !Input.GetMouseButton(0) && Input.touchCount == 0 && Time.unscaledTime - _lastDragTime > 0.5f) CancelDrag();
+        }
+
+        // ================= 놓인 물건 / 대기 중 물건 끌어서 옮기기 =================
+        private bool _moving;
+        private Vector3 _moveStartPos;
+
+        /// <summary>선택된 물건(또는 배치 대기 중 미리보기)을 누르면 끌어서 옮길 수 있어요.</summary>
+        private bool PressStart(Vector2 screenPos)
+        {
+            if (_cam == null || CurrentMode != Mode.View) return false;
+            var ray = _cam.ScreenPointToRay(screenPos);
+            bool hitAny = Physics.Raycast(ray, out var hit, 200f, _groundLayerMaskAll);
+            if (HasPending)
+            {
+                // 미리보기 근처(1.3m)를 누르면 끌기
+                if (!hitAny) return false;
+                var local = transform.InverseTransformPoint(hit.point);
+                return new Vector2(local.x - _dragX, local.z - _dragZ).magnitude < 1.3f;
+            }
+            if (_selected == null || !hitAny) return false;
+            if (hit.collider.GetComponentInParent<PlacedItemTag>() != _selected) return false;
+            _moving = true;
+            _moveStartPos = _selected.transform.localPosition;
+            foreach (var c in _selected.GetComponentsInChildren<Collider>()) c.enabled = false; // 자기 자신에 광선이 안 걸리게
+            return true;
+        }
+
+        private void MoveDrag(Vector2 screenPos)
+        {
+            if (HasPending) { UpdateDrag(screenPos, false); return; }
+            if (!_moving || _selected == null) return;
+            if (!GroundPoint(screenPos, out float x, out float z, out bool onItem)) return;
+            if (new Vector2(x, z).magnitude > WorldRadius - 0.5f) return;
+            _selected.transform.localPosition = new Vector3(x, _island.HeightAt(x, z), z);
+            if (_selectRing != null) _selectRing.transform.position = _selected.transform.position + Vector3.up * 0.06f;
+            if (_selectRing != null) _selectRing.color = onItem ? new Color(1f, 0.45f, 0.5f, 0.8f) : new Color(1f, 0.85f, 0.45f, 0.75f);
+        }
+
+        private void MoveCancel()
+        {
+            if (_moving && _selected != null)
+                foreach (var c in _selected.GetComponentsInChildren<Collider>()) c.enabled = true;
+            _moving = false;
+        }
+
+        private void MoveEnd(Vector2 screenPos)
+        {
+            if (HasPending) { UpdateDrag(screenPos, false); OnSelectionChanged?.Invoke(); return; }
+            if (!_moving || _selected == null) { _moving = false; return; }
+            _moving = false;
+            bool ok = GroundPoint(screenPos, out float x, out float z, out bool onItem) && !onItem
+                      && new Vector2(x, z).magnitude <= WorldRadius - 0.5f;
+            foreach (var c in _selected.GetComponentsInChildren<Collider>()) c.enabled = true;
+            if (_selectRing != null) _selectRing.color = new Color(1f, 0.85f, 0.45f, 0.75f);
+            if (!ok)
+            {
+                // 놓을 수 없는 곳이면 원래 자리로
+                _selected.transform.localPosition = _moveStartPos;
+                if (_selectRing != null) _selectRing.transform.position = _selected.transform.position + Vector3.up * 0.06f;
+                OnMessage?.Invoke("여기에는 놓을 수 없어서 원래 자리로 돌아갔어요");
+                return;
+            }
+            var p = _selected.Placement;
+            p.x = x; p.z = z;
+            _selected.transform.localPosition = new Vector3(x, _island.HeightAt(x, z), z);
+            if (_selectRing != null) _selectRing.transform.position = _selected.transform.position + Vector3.up * 0.06f;
+            OnChanged?.Invoke(); // 저장
         }
     }
 }
