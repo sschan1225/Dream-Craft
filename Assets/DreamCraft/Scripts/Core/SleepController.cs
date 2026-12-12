@@ -100,7 +100,7 @@ namespace DreamCraft.Core
                 {
                     day = day,
                     materials = Merge(RewardCalculator.Calculate(end - start, day), RewardCalculator.StreakMaterials(_data.streak, day)),
-                    items = RewardCalculator.BonusItems(_data.streak, day),
+                    items = Merge(RewardCalculator.BoxItems(end - start, day), RewardCalculator.BonusItems(_data.streak, day)),
                     streak = _data.streak,
                     visitorItemId = visitor,
                 };

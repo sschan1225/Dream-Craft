@@ -39,9 +39,9 @@ internal static class Program
         Check(c.Tick(T(13, 3)) == SleepController.TickEvent.None, "still locked");
         Check(c.Tick(T(13, 7, 30)) == SleepController.TickEvent.LockCompleted, "complete at wake");
         Check(c.HasPendingReward, "reward pending");
-        int woodBefore = Inventory.Get(data.materials, MaterialIds.Wood);
+        int matsBefore = Total(data.materials), itemsBefore = Total(data.items);
         Check(c.ClaimReward(), "claim");
-        Check(Inventory.Get(data.materials, MaterialIds.Wood) >= woodBefore + 3, "got wood");
+        Check(Total(data.materials) + Total(data.items) > matsBefore + itemsBefore, "got something from box");
         Check(!c.ClaimReward(), "cannot claim twice");
         Check(c.Tick(T(13, 8)) == SleepController.TickEvent.None, "same window not restarted");
 
@@ -91,7 +91,51 @@ internal static class Program
         var r1 = RewardCalculator.Calculate(TimeSpan.FromHours(8), "2026-12-13");
         var r2 = RewardCalculator.Calculate(TimeSpan.FromHours(8), "2026-12-13");
         Check(Total(r1) == Total(r2) && Inventory.Get(r1, MaterialIds.Moonshard) == Inventory.Get(r2, MaterialIds.Moonshard), "deterministic reward");
-        Check(Total(RewardCalculator.Calculate(TimeSpan.FromHours(5), "x")) >= 8, "5h base 8 common");
+        Check(Total(RewardCalculator.Calculate(TimeSpan.FromHours(4.9), "x")) == 0, "under 5h: empty box");
+
+        // --- 새 상자 확률표 ---
+        double sum = 0; foreach (var e in RewardCalculator.BoxTable) sum += e.percent;
+        Check(Math.Abs(sum - 100.0) < 1e-9, "box table sums to 100%");
+        Check(RewardCalculator.RollBox(0.0) == RewardCalculator.BoxOutcome.One, "roll 0 -> 1 mat");
+        Check(RewardCalculator.RollBox(0.7499) == RewardCalculator.BoxOutcome.One, "roll 74.99% -> 1 mat");
+        Check(RewardCalculator.RollBox(0.75) == RewardCalculator.BoxOutcome.Two, "roll 75% -> 2 mats");
+        Check(RewardCalculator.RollBox(0.95) == RewardCalculator.BoxOutcome.Three, "roll 95% -> 3 mats");
+        Check(RewardCalculator.RollBox(0.98) == RewardCalculator.BoxOutcome.Soul, "roll 98% -> soul");
+        Check(RewardCalculator.RollBox(0.99) == RewardCalculator.BoxOutcome.Moonshard, "roll 99% -> moonshard");
+        Check(RewardCalculator.RollBox(0.995) == RewardCalculator.BoxOutcome.Five, "roll 99.5% -> 5 mats");
+        Check(RewardCalculator.RollBox(0.99996) == RewardCalculator.BoxOutcome.Legendary, "roll 99.996% -> legendary");
+        {
+            int n = 200000, one = 0, two = 0, soulMat = 0, legend = 0, totalMats = 0;
+            for (int i = 0; i < n; i++)
+            {
+                var key = "d" + i;
+                var m = RewardCalculator.Calculate(TimeSpan.FromHours(8), key);
+                int t = Total(m); totalMats += t;
+                if (t == 1) one++; if (t == 2) two++;
+                if (Total(RewardCalculator.BoxItems(TimeSpan.FromHours(8), key)) > 0) { legend++; Check(t == 0, "legendary box has no mats"); }
+                soulMat += Inventory.Get(m, MaterialIds.Soul);
+            }
+            Check(Math.Abs(one / (double)n - 0.755) < 0.01, $"~75% one item (+soul/moonshard 1.5%) ({one / (double)n:P1})");
+            Check(Math.Abs(two / (double)n - 0.20) < 0.01, $"~20% two ({two / (double)n:P1})");
+            Check(legend < 20, $"legendary very rare ({legend})");
+            Check(totalMats / (double)n < 1.4, $"avg mats per box low ({totalMats / (double)n:F2})");
+            Console.WriteLine($"  box: avg {totalMats / (double)n:F3} mats, soul {soulMat}, legendary {legend} / {n}");
+        }
+        {
+            var rng = new Random(1); int s2 = 0, w = 0, n = 100000;
+            for (int i = 0; i < n; i++) { var id = RewardCalculator.RollMaterial(rng); if (id == MaterialIds.Soul) s2++; if (id == MaterialIds.Wood) w++; }
+            Check(Math.Abs(s2 / (double)n - 0.01) < 0.003, "material pool soul ~1%");
+            Check(Math.Abs(w / (double)n - 0.33) < 0.01, "material pool wood ~33%");
+        }
+
+        // --- 처음 접속 선물 ---
+        {
+            var newbie = PlayerData.CreateNew(T(12, 12));
+            var gift = newbie.GiveStarterAnimal(42);
+            Check(CraftingDatabase.IsAnimal(gift) && Inventory.Get(newbie.items, gift) == 1, "starter animal given");
+            Check(newbie.GiveStarterAnimal(43) == "" && Total(newbie.items) == 1, "starter only once");
+            Check(CraftingDatabase.Find(SpecialItems.WhiteTiger) != null && CraftingDatabase.IsAnimal(SpecialItems.WhiteTiger), "white tiger is a special animal");
+        }
         Check(Total(RewardCalculator.Calculate(TimeSpan.FromHours(4.9), "x")) == 0, "<5h nothing");
 
         // --- 제작 / 배치 ---

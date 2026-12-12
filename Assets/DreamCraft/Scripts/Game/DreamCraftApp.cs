@@ -66,6 +66,7 @@ namespace DreamCraft.Game
             // 앱이 꺼져 있던 사이 잠금이 진행 중이었다면 잠금 서비스를 다시 켬
             if (Sleep.State == SleepState.Locked) Lock.BeginLock(Sleep.LockEnd);
             TickNow();
+            GiveStarterIfNeeded();
         }
 
         private static Camera SetupSceneBasics()
@@ -223,6 +224,15 @@ namespace DreamCraft.Game
             TickNow(); NotifyChanged();
         }
 
+        /// <summary>처음 접속 선물: 동물 하나를 가방에 넣어줘요</summary>
+        private void GiveStarterIfNeeded()
+        {
+            var id = Data.GiveStarterAnimal((int)(DateTime.Now.Ticks & 0x7fffffff));
+            if (string.IsNullOrEmpty(id)) return;
+            Save(); NotifyChanged();
+            ShowToast($"환영 선물로 {CraftingDatabase.DisplayName(id)} 친구가 왔어요! 가방에서 섬에 놓아주세요");
+        }
+
         public void DebugResetAll()
         {
             Lock.EndLock();
@@ -238,6 +248,7 @@ namespace DreamCraft.Game
             World.OnSelectionChanged = NotifyChanged;
             Save(); NotifyChanged();
             ShowToast("데이터를 초기화했어요");
+            GiveStarterIfNeeded();
         }
 
         // ----

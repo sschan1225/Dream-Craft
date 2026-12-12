@@ -927,10 +927,11 @@ namespace DreamCraft.UI
                 SpecialCard(c, d, SpecialItems.Totem, "섬에 두면 잠금에 성공한 아침, 동물이 놀러 올 수 있어요",
                     $"구매 · {_app.Purchases.PriceText(SpecialItems.Totem)}", () => _app.Buy(SpecialItems.Totem));
                 SpecialCard(c, d, SpecialItems.MoonLantern, "30일 연속으로 잠금을 지키면 받을 수 있어요", null, null);
+                SpecialCard(c, d, SpecialItems.WhiteTiger, "재료 상자에서 아주 드물게(0.005%) 나오는 전설 동물이에요", null, null, "LEGENDARY");
             }
         }
 
-        private void SpecialCard(Transform c, PlayerData d, string itemId, string desc, string buttonText, UnityEngine.Events.UnityAction onBuy)
+        private void SpecialCard(Transform c, PlayerData d, string itemId, string desc, string buttonText, UnityEngine.Events.UnityAction onBuy, string tagText = "SLEEP ONLY")
         {
             var card = F.MakeRounded(F.Panel(c, "Special:" + itemId, F.Glass), 44f);
             F.AddOutline(card, 44f, F.WithAlpha(F.Gold, 0.35f));
@@ -965,7 +966,7 @@ namespace DreamCraft.UI
             }
             else
             {
-                var tag = F.Label(col, F.Spaced("SLEEP ONLY"), 22, F.Gold, TextAnchor.MiddleLeft, W.Semi);
+                var tag = F.Label(col, F.Spaced(tagText), 22, F.Gold, TextAnchor.MiddleLeft, W.Semi);
                 F.Size(tag, 40);
             }
         }

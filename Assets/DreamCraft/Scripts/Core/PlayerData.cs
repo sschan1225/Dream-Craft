@@ -83,6 +83,9 @@ namespace DreamCraft.Core
         public int streak;
         public string lastSuccessDay = "";
 
+        // 처음 접속 선물 (동물 하나 무료). 받았으면 true
+        public bool starterGiven;
+
         // 꿈 토템으로 놀러 온 동물 (다음 잠금이 시작되면 돌아감)
         public string visitorItemId = "";
         public float visitorX, visitorZ, visitorRotY;
@@ -125,6 +128,19 @@ namespace DreamCraft.Core
             pendingReward.items ??= new List<CountEntry>();
             pendingReward.visitorItemId ??= "";
             if (GetWorld(ThemeIds.Forest) == null) worlds.Add(new WorldSave { worldId = ThemeIds.Forest });
+        }
+
+        /// <summary>처음 접속했을 때 동물 하나를 무료로 줘요 (무작위). 이미 줬으면 빈 문자열.</summary>
+        public string GiveStarterAnimal(int seed)
+        {
+            if (starterGiven) return "";
+            var pool = new List<string>();
+            foreach (var r in CraftingDatabase.All) if (CraftingDatabase.IsAnimal(r)) pool.Add(r.ItemId);
+            starterGiven = true;
+            if (pool.Count == 0) return "";
+            var id = pool[new Random(seed).Next(pool.Count)];
+            Inventory.Add(items, id, 1);
+            return id;
         }
 
         public WorldSave GetWorld(string worldId)

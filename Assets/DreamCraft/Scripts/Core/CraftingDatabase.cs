@@ -28,6 +28,7 @@ namespace DreamCraft.Core
     {
         public const string MoonLantern = "moon_lantern"; // 30일 연속 성공 보상
         public const string Totem = "totem";              // 유료: 동물이 놀러 오게 함
+        public const string WhiteTiger = "white_tiger";   // 전설: 재료 상자 0.005%
     }
 
     /// <summary>제작 레시피 목록. 베타는 숲 테마만.</summary>
@@ -56,6 +57,7 @@ namespace DreamCraft.Core
         {
             new Recipe(SpecialItems.MoonLantern, "달빛 랜턴", ThemeIds.Forest),
             new Recipe(SpecialItems.Totem, "꿈 토템", ThemeIds.Forest),
+            new Recipe(SpecialItems.WhiteTiger, "백호", ThemeIds.Forest),
         };
 
         /// <summary>가방/보너스에 나오는 모든 아이템 (제작 + 특별)</summary>
@@ -77,7 +79,7 @@ namespace DreamCraft.Core
             return false;
         }
 
-        public static bool IsAnimal(string itemId) { var r = Find(itemId); return r != null && IsAnimal(r); }
+        public static bool IsAnimal(string itemId) { if (itemId == SpecialItems.WhiteTiger) return true; var r = Find(itemId); return r != null && IsAnimal(r); }
 
         public static string DisplayName(string itemId) => Find(itemId)?.DisplayName ?? itemId;
 

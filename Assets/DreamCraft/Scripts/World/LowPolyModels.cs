@@ -33,7 +33,7 @@ namespace DreamCraft.World
         private static void ResetStatics()
         {
             MatCache.Clear(); ConeMeshes.Clear(); RockMeshes.Clear(); ModelCache.Clear();
-            _baseMat = null; _kayKit = null;
+            _baseMat = null; _kayKit = null; _whiteTigerMat = null;
         }
 
         public static Material Mat(Color c)
@@ -187,6 +187,7 @@ namespace DreamCraft.World
             switch (itemId)
             {
                 case "tiger": return "Animals/Tiger_001";
+                case "white_tiger": return "Animals/Tiger_001"; // 전설: 같은 모델을 흰색으로
                 case "deer": return "Animals/Deer_001";
                 case "kitty": return "Animals/Kitty_001";
                 case "dog": return "Animals/Dog_001";
@@ -209,6 +210,65 @@ namespace DreamCraft.World
                 case "chicken": return 0.5f;
                 default: return 1.1f; // 호랑이
             }
+        }
+
+        private static Material _whiteTigerMat;
+
+        /// <summary>
+        /// 백호: 호랑이 모델의 색 팔레트 텍스처에서 주황·노랑 칸만 푸른빛 도는 흰색으로 바꾼 복사본을 써요.
+        /// (텍스처가 읽기 전용이라 RenderTexture로 복사해서 읽음) + 은은한 푸른 빛과 반짝이.
+        /// </summary>
+        private static void MakeWhiteTiger(GameObject root, Renderer[] renderers)
+        {
+            if (_whiteTigerMat == null && renderers.Length > 0 && renderers[0].sharedMaterial != null)
+            {
+                var src = renderers[0].sharedMaterial;
+                _whiteTigerMat = new Material(src) { name = "WhiteTiger" };
+                var tex = src.mainTexture;
+                if (tex != null)
+                {
+                    var rt = RenderTexture.GetTemporary(tex.width, tex.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+                    var prev = RenderTexture.active;
+                    Graphics.Blit(tex, rt);
+                    RenderTexture.active = rt;
+                    var copy = new Texture2D(tex.width, tex.height, TextureFormat.RGBA32, true);
+                    copy.ReadPixels(new Rect(0, 0, tex.width, tex.height), 0, 0);
+                    RenderTexture.active = prev;
+                    RenderTexture.ReleaseTemporary(rt);
+
+                    var px = copy.GetPixels32();
+                    for (int i = 0; i < px.Length; i++)
+                    {
+                        var c = (Color)px[i];
+                        Color.RGBToHSV(c, out float h, out float sat, out float val);
+                        // 주황~노랑 (호랑이 털) → 흰 털. 검은 줄무늬는 채도가 낮아서 그대로 남아요.
+                        if (h > 0.02f && h < 0.17f && sat > 0.35f && val > 0.35f)
+                        {
+                            float k = Mathf.Lerp(0.82f, 1f, val);
+                            px[i] = new Color(0.93f * k, 0.95f * k, 1f * k, c.a);
+                        }
+                    }
+                    copy.SetPixels32(px);
+                    copy.Apply(true);
+                    copy.wrapMode = tex.wrapMode;
+                    copy.filterMode = tex.filterMode;
+                    _whiteTigerMat.mainTexture = copy;
+                }
+                _whiteTigerMat.color = Color.white;
+            }
+            if (_whiteTigerMat != null)
+                foreach (var r in renderers)
+                {
+                    var mats = r.sharedMaterials;
+                    for (int i = 0; i < mats.Length; i++) mats[i] = _whiteTigerMat;
+                    r.sharedMaterials = mats;
+                }
+
+            var glow = new GameObject("LegendGlow");
+            glow.transform.SetParent(root.transform, false);
+            glow.transform.localPosition = new Vector3(0, 0.8f, 0);
+            var l = glow.AddComponent<Light>();
+            l.type = LightType.Point; l.color = new Color(0.65f, 0.85f, 1f); l.range = 3.5f; l.intensity = 1.2f;
         }
 
         private static GameObject TryBuildRiggedAnimal(string itemId)
@@ -248,6 +308,8 @@ namespace DreamCraft.World
                 foreach (var r in renderers) b.Encapsulate(r.bounds);
                 model.transform.position += new Vector3(-b.center.x, -b.min.y, -b.center.z);
             }
+
+            if (itemId == "white_tiger") MakeWhiteTiger(root, renderers);
 
             var sleep = root.AddComponent<RiggedAnimalSleep>();
             sleep.Setup(pose, animator, targetHeight, path, tuckFrontLegs: itemId == "horse" || itemId == "deer");

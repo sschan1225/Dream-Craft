@@ -4,35 +4,87 @@ using System.Collections.Generic;
 namespace DreamCraft.Core
 {
     /// <summary>
-    /// 잠금을 끝까지 지켰을 때 받는 재료 계산.
-    /// - 5시간 기본: 나무 3, 돌 2, 잎 3
-    /// - 5시간 초과 1시간마다 일반 재료 +2 (최대 9시간까지 인정)
-    /// - 달빛 조각(희귀): 기본 20% + 초과 1시간마다 +10%
+    /// 잠금을 끝까지 지켰을 때 여는 재료 상자 (하루 한 번, 한 번만 뽑음).
+    /// 상자 확률 (합 100%):
+    ///   일반 재료 1개 75% / 2개 20% / 3개 3% / 영혼 1개 1% / 달빛 조각 1개 0.5% / 일반 재료 5개 0.495% / 전설 백호 0.005%
+    /// "일반 재료 N개"의 한 개 한 개는 나무·돌·잎 각 33%, 영혼 1%.
     /// 같은 날짜는 항상 같은 결과가 나오도록 날짜로 시드를 고정 (다시 뽑기 방지).
     /// </summary>
     public static class RewardCalculator
     {
+        public enum BoxOutcome { One, Two, Three, Soul, Moonshard, Five, Legendary }
+
+        /// <summary>상자 결과표 (확률은 %)</summary>
+        public static readonly (BoxOutcome outcome, double percent)[] BoxTable =
+        {
+            (BoxOutcome.One, 75.0),
+            (BoxOutcome.Two, 20.0),
+            (BoxOutcome.Three, 3.0),
+            (BoxOutcome.Soul, 1.0),
+            (BoxOutcome.Moonshard, 0.5),
+            (BoxOutcome.Five, 0.495),
+            (BoxOutcome.Legendary, 0.005),
+        };
+
+        /// <summary>일반 재료 한 개를 뽑을 때 (가중치 %)</summary>
+        public static readonly (string id, int weight)[] MaterialPool =
+        {
+            (MaterialIds.Wood, 33), (MaterialIds.Stone, 33), (MaterialIds.Leaf, 33), (MaterialIds.Soul, 1),
+        };
+
+        public static BoxOutcome RollBox(double roll01)
+        {
+            double r = roll01 * 100.0, acc = 0;
+            foreach (var (outcome, percent) in BoxTable)
+            {
+                acc += percent;
+                if (r < acc) return outcome;
+            }
+            return BoxOutcome.One;
+        }
+
+        public static string RollMaterial(Random rng)
+        {
+            int total = 0;
+            foreach (var (_, w) in MaterialPool) total += w;
+            int r = rng.Next(total);
+            foreach (var (id, w) in MaterialPool) { if (r < w) return id; r -= w; }
+            return MaterialIds.Wood;
+        }
+
+        /// <summary>상자에서 나온 재료. 전설(백호)은 재료가 아니라서 <see cref="BoxItems"/>에서 줘요.</summary>
         public static List<CountEntry> Calculate(TimeSpan lockedDuration, string dayKey)
         {
             var result = new List<CountEntry>();
             if (lockedDuration < SleepRules.MinLockDuration) return result;
 
             var rng = new Random(StableHash(dayKey));
-            Inventory.Add(result, MaterialIds.Wood, 3);
-            Inventory.Add(result, MaterialIds.Stone, 2);
-            Inventory.Add(result, MaterialIds.Leaf, 3);
-
-            int extraHours = Math.Min(4, (int)Math.Floor((lockedDuration - SleepRules.MinLockDuration).TotalHours));
-            for (int i = 0; i < extraHours * 2; i++)
+            switch (RollBox(rng.NextDouble()))
             {
-                var id = MaterialIds.Common[rng.Next(MaterialIds.Common.Length)];
-                Inventory.Add(result, id, 1);
+                case BoxOutcome.One: AddRandom(result, rng, 1); break;
+                case BoxOutcome.Two: AddRandom(result, rng, 2); break;
+                case BoxOutcome.Three: AddRandom(result, rng, 3); break;
+                case BoxOutcome.Five: AddRandom(result, rng, 5); break;
+                case BoxOutcome.Soul: Inventory.Add(result, MaterialIds.Soul, 1); break;
+                case BoxOutcome.Moonshard: Inventory.Add(result, MaterialIds.Moonshard, 1); break;
+                case BoxOutcome.Legendary: break;
             }
-
-            double rareChance = 0.20 + 0.10 * extraHours;
-            if (rng.NextDouble() < rareChance) Inventory.Add(result, MaterialIds.Moonshard, 1);
-
             return result;
+        }
+
+        /// <summary>상자에서 나온 완성 아이템 (전설 백호일 때만)</summary>
+        public static List<CountEntry> BoxItems(TimeSpan lockedDuration, string dayKey)
+        {
+            var result = new List<CountEntry>();
+            if (lockedDuration < SleepRules.MinLockDuration) return result;
+            var rng = new Random(StableHash(dayKey));
+            if (RollBox(rng.NextDouble()) == BoxOutcome.Legendary) Inventory.Add(result, SpecialItems.WhiteTiger, 1);
+            return result;
+        }
+
+        private static void AddRandom(List<CountEntry> result, Random rng, int count)
+        {
+            for (int i = 0; i < count; i++) Inventory.Add(result, RollMaterial(rng), 1);
         }
 
         public const double BonusItemChance = 0.10;   // 보너스 완성 아이템

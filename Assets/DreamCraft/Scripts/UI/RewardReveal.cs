@@ -44,7 +44,7 @@ namespace DreamCraft.UI
             foreach (var m in p.materials)
                 _entries.Add(new Entry { Id = m.id, Count = m.count, Badge = m.id == MaterialIds.Soul ? $"{p.streak}일 연속!" : null });
             foreach (var it in p.items)
-                _entries.Add(new Entry { Id = it.id, Count = it.count, IsItem = true, Badge = it.id == SpecialItems.MoonLantern ? "30일 연속!" : "보너스!" });
+                _entries.Add(new Entry { Id = it.id, Count = it.count, IsItem = true, Badge = it.id == SpecialItems.MoonLantern ? "30일 연속!" : it.id == SpecialItems.WhiteTiger ? "전설!" : "보너스!" });
         }
 
         // ---------- 화면 만들기 ----------
