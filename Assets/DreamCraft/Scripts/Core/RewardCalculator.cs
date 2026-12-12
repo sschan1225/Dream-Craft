@@ -139,7 +139,6 @@ namespace DreamCraft.Core
         {
             new CountEntry { id = MaterialIds.Wood, count = 4 },
             new CountEntry { id = MaterialIds.Leaf, count = 4 },
-            new CountEntry { id = MaterialIds.Moonshard, count = 1 },
         };
 
         public static bool CanAdopt(PlayerData d)
