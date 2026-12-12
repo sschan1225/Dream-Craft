@@ -511,11 +511,11 @@ namespace DreamCraft.UI
             {
                 int n = Inventory.Get(d.items, r.ItemId);
                 if (n <= 0) continue;
-                if (shown % 3 == 0) row = UIFactory.HRow(t, 110, 12); // 한 줄에 3개씩
+                if (shown % 4 == 0) row = UIFactory.HRow(t, 100, 10); // 한 줄에 4개씩
                 bool selected = world.CurrentMode == ForestWorldView.Mode.Place && world.SelectedItemId == r.ItemId;
                 var id = r.ItemId;
                 UIFactory.Button(row.transform, $"{r.DisplayName} {n}", () => { world.SetMode(ForestWorldView.Mode.Place, id); RefreshAll(); },
-                    selected ? UIFactory.PointColor : UIFactory.Primary, 32);
+                    selected ? UIFactory.PointColor : UIFactory.Primary, 28);
                 shown++;
             }
             if (shown == 0)

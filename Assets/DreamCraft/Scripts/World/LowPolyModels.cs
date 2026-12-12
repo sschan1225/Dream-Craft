@@ -130,7 +130,27 @@ namespace DreamCraft.World
             switch (itemId)
             {
                 case "tiger": return "Animals/Tiger_001";
+                case "deer": return "Animals/Deer_001";
+                case "kitty": return "Animals/Kitty_001";
+                case "dog": return "Animals/Dog_001";
+                case "horse": return "Animals/Horse_001";
+                case "penguin": return "Animals/Pinguin_001";
+                case "chicken": return "Animals/Chicken_001";
                 default: return null; // 판다는 아직 무료 모델이 없어서 코드 모델
+            }
+        }
+
+        private static float AnimalHeight(string itemId)
+        {
+            switch (itemId)
+            {
+                case "deer": return 1.5f;
+                case "horse": return 1.8f;
+                case "dog": return 0.8f;
+                case "kitty": return 0.5f;
+                case "penguin": return 0.7f;
+                case "chicken": return 0.5f;
+                default: return 1.1f; // 호랑이
             }
         }
 
@@ -157,8 +177,8 @@ namespace DreamCraft.World
             var animator = model.GetComponent<Animator>();
             if (animator != null) animator.applyRootMotion = false;
 
-            // 크기 맞추기: 목표 높이 1.1
-            const float targetHeight = 1.1f;
+            // 크기 맞추기: 동물마다 목표 높이
+            float targetHeight = AnimalHeight(itemId);
             model.transform.SetParent(pose, false);
             Object.Destroy(holder);
             var renderers = model.GetComponentsInChildren<Renderer>();
@@ -173,7 +193,7 @@ namespace DreamCraft.World
             }
 
             var sleep = root.AddComponent<RiggedAnimalSleep>();
-            sleep.Setup(pose, animator, targetHeight);
+            sleep.Setup(pose, animator, targetHeight, path);
             AddBoundsCollider(root);
             return root;
         }
