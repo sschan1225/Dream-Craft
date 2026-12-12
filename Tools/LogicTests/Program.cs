@@ -226,8 +226,11 @@ internal static class Program
             var od = PlayerData.CreateNew(T(1, 12));
             Inventory.Add(od.items, "tiger", 3);
             Check(WorldEditor.TryPlace(od, ThemeIds.Forest, "tiger", 0, 0, 0, out _), "place tiger 1");
-            Check(!WorldEditor.TryPlace(od, ThemeIds.Forest, "tiger", 1.5f, 0, 0, out _) && Inventory.Get(od.items, "tiger") == 2, "tiger too close: refused, stays in bag");
-            Check(WorldEditor.TryPlace(od, ThemeIds.Forest, "tiger", 2.5f, 0, 0, out _), "tiger far enough: placed");
+            Check(!WorldEditor.TryPlace(od, ThemeIds.Forest, "tiger", 0.5f, 0, 0, out _) && Inventory.Get(od.items, "tiger") == 2, "tiger side by side too close: refused, stays in bag");
+            Check(!WorldEditor.TryPlace(od, ThemeIds.Forest, "tiger", 0, 1.5f, 0, out _), "tiger nose to tail too close: refused");
+            Check(WorldEditor.TryPlace(od, ThemeIds.Forest, "tiger", 1.0f, 0, 0, out _), "tiger side by side 1m apart: allowed (narrow)");
+            Check(WorldEditor.Overlaps("tiger", 0, 0, 90, "tiger", 1.0f, 0, 0), "rotated 90: long side now sideways -> overlaps");
+            Check(!WorldEditor.Overlaps("tiger", 0, 0, 0, "tiger", 0, 2.0f, 0), "nose to tail 2m: ok");
             // 예전에 겹쳐 놓인 저장 데이터 정리
             var w = od.GetWorld(ThemeIds.Forest);
             w.placements.Add(new Placement { itemId = "tiger", x = 0.5f, z = 0.5f });
@@ -237,8 +240,7 @@ internal static class Program
                 for (int j = i + 1; j < w.placements.Count; j++)
                 {
                     var a = w.placements[i]; var b = w.placements[j];
-                    float min = WorldEditor.FootprintRadius(a.itemId) + WorldEditor.FootprintRadius(b.itemId);
-                    if ((a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z) < min * min - 1e-3f) anyOverlap = true;
+                    if (WorldEditor.Overlaps(a.itemId, a.x, a.z, a.rotY, b.itemId, b.x, b.z, b.rotY)) anyOverlap = true;
                 }
             Check(!anyOverlap && w.placements.Count + Inventory.Get(od.items, "tiger") == 4, "old overlaps moved apart (nothing lost)");
         }

@@ -90,15 +90,12 @@ namespace DreamCraft.World
 
         /// <summary>토템 근처 빈자리에 놀러 온 동물을 보여줘요. 머리 위엔 금빛 반짝임.</summary>
         /// <summary>겹치지 않게 놓을 수 있는 자리인지 (다른 물건 + 놀러 온 동물 모두 고려)</summary>
-        private bool SpotFree(string itemId, float x, float z, Placement ignore = null)
+        private bool SpotFree(string itemId, float x, float z, float rotY, Placement ignore = null)
         {
             var world = _data.GetWorld(_worldId);
-            if (!WorldEditor.IsSpotFree(world, itemId, x, z, ignore)) return false;
-            if (!string.IsNullOrEmpty(_data.visitorItemId) && _visitorGo != null)
-            {
-                float min = WorldEditor.FootprintRadius(itemId) + WorldEditor.FootprintRadius(_data.visitorItemId);
-                if (new Vector2(_data.visitorX - x, _data.visitorZ - z).sqrMagnitude < min * min) return false;
-            }
+            if (!WorldEditor.IsSpotFree(world, itemId, x, z, rotY, ignore)) return false;
+            if (!string.IsNullOrEmpty(_data.visitorItemId) && _visitorGo != null
+                && WorldEditor.Overlaps(itemId, x, z, rotY, _data.visitorItemId, _data.visitorX, _data.visitorZ, _data.visitorRotY)) return false;
             return true;
         }
 
@@ -118,7 +115,8 @@ namespace DreamCraft.World
                     float a = i * 30f * Mathf.Deg2Rad, r = 1.8f + (i % 3) * 0.6f;
                     float x = totem.x + Mathf.Cos(a) * r, z = totem.z + Mathf.Sin(a) * r;
                     if (new Vector2(x, z).magnitude > WorldRadius - 1f) continue;
-                    if (!WorldEditor.IsSpotFree(world, _data.visitorItemId, x, z)) continue;
+                    float rot = Mathf.Atan2(totem.x - x, totem.z - z) * Mathf.Rad2Deg;
+                    if (!WorldEditor.IsSpotFree(world, _data.visitorItemId, x, z, rot)) continue;
                     _data.visitorX = x; _data.visitorZ = z;
                     _data.visitorRotY = Mathf.Atan2(totem.x - x, totem.z - z) * Mathf.Rad2Deg; // 토템을 바라보게
                     break;
@@ -224,7 +222,8 @@ namespace DreamCraft.World
             SelectedItemId = mode == Mode.Place ? itemId : null;
         }
 
-        public void RotateNext() => PlaceRotation = (PlaceRotation + 45f) % 360f;
+        /// <param name="dir">+1 = 오른쪽(시계 방향), -1 = 왼쪽</param>
+        public void RotateNext(int dir = 1) => PlaceRotation = ((PlaceRotation + 45f * dir) % 360f + 360f) % 360f;
 
         private void HandleTap(Vector2 screenPos)
         {
@@ -266,7 +265,7 @@ namespace DreamCraft.World
             var local = transform.InverseTransformPoint(hit.point);
             float x = Mathf.Round(local.x * 2f) / 2f, z = Mathf.Round(local.z * 2f) / 2f;
             if (new Vector2(x, z).magnitude > WorldRadius - 0.5f) { OnMessage?.Invoke("땅 안쪽에 놓아주세요"); return; }
-            if (hit.collider.GetComponentInParent<PlacedItemTag>() != null || !SpotFree(SelectedItemId, x, z)) { OnMessage?.Invoke("다른 물건과 너무 가까워요"); return; }
+            if (hit.collider.GetComponentInParent<PlacedItemTag>() != null || !SpotFree(SelectedItemId, x, z, PlaceRotation)) { OnMessage?.Invoke("다른 물건과 너무 가까워요"); return; }
 
             if (WorldEditor.TryPlace(_data, _worldId, SelectedItemId, x, z, PlaceRotation, out var placement))
             {
@@ -356,7 +355,7 @@ namespace DreamCraft.World
                 return;
             }
             _ghost.SetActive(true);
-            _dragValid = !onItem && new Vector2(_dragX, _dragZ).magnitude <= WorldRadius - 0.5f && SpotFree(_dragItem, _dragX, _dragZ);
+            _dragValid = !onItem && new Vector2(_dragX, _dragZ).magnitude <= WorldRadius - 0.5f && SpotFree(_dragItem, _dragX, _dragZ, PlaceRotation);
             _ghost.transform.localPosition = new Vector3(_dragX, _island.HeightAt(_dragX, _dragZ) + 0.05f, _dragZ);
             _ghost.transform.localRotation = Quaternion.Euler(0, PlaceRotation, 0);
             SetGhostTint(_dragValid);
@@ -384,11 +383,18 @@ namespace DreamCraft.World
         public bool HasPending => _pending && _ghost != null;
         public string PendingItemId => HasPending ? _dragItem : null;
 
-        public void RotatePending()
+        public void RotatePending() => RotatePending(1);
+        public void RotatePendingLeft() => RotatePending(-1);
+        public void RotatePendingRight() => RotatePending(1);
+
+        public void RotatePending(int dir)
         {
             if (!HasPending) return;
-            RotateNext();
+            RotateNext(dir);
             _ghost.transform.localRotation = Quaternion.Euler(0, PlaceRotation, 0);
+            // 돌리면 차지하는 자리도 바뀌니까 다시 검사
+            _dragValid = new Vector2(_dragX, _dragZ).magnitude <= WorldRadius - 0.5f && SpotFree(_dragItem, _dragX, _dragZ, PlaceRotation);
+            SetGhostTint(_dragValid);
         }
 
         public void CancelPending()
@@ -474,13 +480,25 @@ namespace DreamCraft.World
             if (had) OnSelectionChanged?.Invoke();
         }
 
-        public void RotateSelected()
+        public void RotateSelected() => RotateSelected(1);
+        public void RotateSelectedLeft() => RotateSelected(-1);
+        public void RotateSelectedRight() => RotateSelected(1);
+
+        public void RotateSelected(int dir)
         {
             if (_selected == null) return;
             var p = _selected.Placement;
-            p.rotY = (p.rotY + 45f) % 360f;
-            _selected.transform.localEulerAngles = new Vector3(0, p.rotY, 0);
-            OnChanged?.Invoke();
+            // 돌렸을 때 옆 물건과 겹치면 그 각도는 건너뛰어요 (한 바퀴 다 막히면 그대로)
+            for (int i = 1; i < 8; i++)
+            {
+                float rot = ((p.rotY + 45f * i * dir) % 360f + 360f) % 360f;
+                if (!SpotFree(p.itemId, p.x, p.z, rot, p)) continue;
+                p.rotY = rot;
+                _selected.transform.localEulerAngles = new Vector3(0, p.rotY, 0);
+                OnChanged?.Invoke();
+                return;
+            }
+            OnMessage?.Invoke("옆 물건과 너무 가까워서 돌릴 수 없어요");
         }
 
         public void RemoveSelected()
@@ -557,7 +575,7 @@ namespace DreamCraft.World
             if (new Vector2(x, z).magnitude > WorldRadius - 0.5f) return;
             _selected.transform.localPosition = new Vector3(x, _island.HeightAt(x, z), z);
             if (_selectRing != null) _selectRing.transform.position = _selected.transform.position + Vector3.up * 0.06f;
-            bool blocked = onItem || !SpotFree(_selected.Placement.itemId, x, z, _selected.Placement);
+            bool blocked = onItem || !SpotFree(_selected.Placement.itemId, x, z, _selected.Placement.rotY, _selected.Placement);
             if (_selectRing != null) _selectRing.color = blocked ? new Color(1f, 0.45f, 0.5f, 0.8f) : new Color(1f, 0.85f, 0.45f, 0.75f);
         }
 
@@ -575,7 +593,7 @@ namespace DreamCraft.World
             _moving = false;
             bool ok = GroundPoint(screenPos, out float x, out float z, out bool onItem) && !onItem
                       && new Vector2(x, z).magnitude <= WorldRadius - 0.5f
-                      && SpotFree(_selected.Placement.itemId, x, z, _selected.Placement);
+                      && SpotFree(_selected.Placement.itemId, x, z, _selected.Placement.rotY, _selected.Placement);
             foreach (var c in _selected.GetComponentsInChildren<Collider>()) c.enabled = true;
             if (_selectRing != null) _selectRing.color = new Color(1f, 0.85f, 0.45f, 0.75f);
             if (!ok)

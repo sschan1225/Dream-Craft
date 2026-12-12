@@ -1206,6 +1206,16 @@ namespace DreamCraft.UI
             t.horizontalOverflow = HorizontalWrapMode.Overflow;
         }
 
+        /// <summary>왼쪽/오른쪽 돌리기: 아이콘만 있는 작은 네모 버튼</summary>
+        private static void RotateButton(Transform row, string icon, UnityEngine.Events.UnityAction onClick)
+        {
+            var b = F.Button(row, "", onClick, F.ButtonStyle.Glass, 32, F.PillRadius);
+            F.Size(b, -1, 110, 0);
+            var img = F.Panel(b.transform, "Icon", F.TextPrimary);
+            img.sprite = F.ResSprite("Icons/" + icon); img.preserveAspect = true; img.raycastTarget = false;
+            F.Stretch(img.rectTransform, 30, 30, 26, 26);
+        }
+
         // ---------- 내 숲 ----------
         private void BuildWorldTray()
         {
@@ -1252,20 +1262,24 @@ namespace DreamCraft.UI
                 F.Size(F.Label(ch.transform, name, 34, F.TextPrimary, TextAnchor.MiddleLeft, W.Bold), -1, 500);
                 F.Spacer(ch.transform);
                 F.Size(F.Label(ch.transform, F.Spaced(pending ? "PLACING" : "SELECTED"), 22, F.Gold, TextAnchor.MiddleRight, W.Semi), -1, 300);
-                var row = F.HRow(t, 110, 14);
+                var row = F.HRow(t, 110, 14, false); // 돌리기 버튼은 작게, 나머지는 남은 폭을 나눠 가짐
                 if (pending)
                 {
-                    F.Button(row.transform, "돌리기", world.RotatePending, F.ButtonStyle.Glass, 32, F.PillRadius);
+                    RotateButton(row.transform, "ui_rotate_left", world.RotatePendingLeft);
+                    RotateButton(row.transform, "ui_rotate_right", world.RotatePendingRight);
                     var cancel = F.Button(row.transform, "취소", world.CancelPending, F.ButtonStyle.Glass, 32, F.PillRadius);
                     cancel.GetComponentInChildren<Text>().color = F.Rose;
-                    F.Button(row.transform, "배치 확정", world.ConfirmPending, F.ButtonStyle.Primary, 32, F.PillRadius);
+                    F.Size(cancel, -1, -1, 1);
+                    F.Size(F.Button(row.transform, "배치 확정", world.ConfirmPending, F.ButtonStyle.Primary, 32, F.PillRadius), -1, -1, 1.4f);
                 }
                 else
                 {
-                    F.Button(row.transform, "돌리기", world.RotateSelected, F.ButtonStyle.Glass, 32, F.PillRadius);
+                    RotateButton(row.transform, "ui_rotate_left", world.RotateSelectedLeft);
+                    RotateButton(row.transform, "ui_rotate_right", world.RotateSelectedRight);
                     var rm = F.Button(row.transform, "가방에 넣기", world.RemoveSelected, F.ButtonStyle.Glass, 32, F.PillRadius);
                     rm.GetComponentInChildren<Text>().color = F.Rose;
-                    F.Button(row.transform, "완료", world.Deselect, F.ButtonStyle.Primary, 32, F.PillRadius);
+                    F.Size(rm, -1, -1, 1.4f);
+                    F.Size(F.Button(row.transform, "완료", world.Deselect, F.ButtonStyle.Primary, 32, F.PillRadius), -1, -1, 1);
                 }
                 return;
             }
