@@ -284,6 +284,7 @@ namespace DreamCraft.Game
                 day = "0000-debug-" + DateTime.Now.Ticks, // 실제 날짜보다 앞이라 "오늘 보상 받음" 기록에 영향 없음
                 materials = RewardCalculator.Calculate(TimeSpan.FromHours(8), key),
                 items = RewardCalculator.BoxItems(TimeSpan.FromHours(8), key),
+                tableVersion = RewardCalculator.TableVersion,
                 streak = Data.streak,
             });
             Save(); NotifyChanged();

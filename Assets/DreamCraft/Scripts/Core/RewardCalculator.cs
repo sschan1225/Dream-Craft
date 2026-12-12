@@ -12,6 +12,18 @@ namespace DreamCraft.Core
     /// </summary>
     public static class RewardCalculator
     {
+        /// <summary>상자 확률표 버전. 표를 바꾸면 올려요 → 열지 않은 예전 상자는 새 표로 다시 뽑힘.</summary>
+        public const int TableVersion = 2;
+
+        /// <summary>열지 않은 상자를 지금 확률표로 다시 뽑기 (잠금 시간은 5시간 이상으로 봄)</summary>
+        public static void Reroll(PendingReward b)
+        {
+            var locked = SleepRules.MinLockDuration;
+            b.materials = Calculate(locked, b.day);
+            b.items = BoxItems(locked, b.day);
+            b.tableVersion = TableVersion;
+        }
+
         public enum BoxOutcome { One, Two, Three, Soul, Moonshard, Item, Legendary }
 
         /// <summary>상자 결과표 (확률은 %)</summary>

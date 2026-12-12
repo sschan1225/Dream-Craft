@@ -63,7 +63,7 @@ namespace DreamCraft.UI
             }
             for (int i = 0; i < n; i++)
                 foreach (var it in boxes[i].items)
-                    Add(it.id, it.count, true, it.id == SpecialItems.MoonLantern ? "30일 연속" : it.id == SpecialItems.WhiteTiger ? "LEGENDARY" : "BONUS");
+                    Add(it.id, it.count, true, it.id == SpecialItems.MoonLantern ? "30일 연속" : it.id == SpecialItems.WhiteTiger ? "LEGENDARY" : "RARE");
 
             _note = !string.IsNullOrEmpty(visitor) ? $"꿈 토템을 보고 {CraftingDatabase.DisplayName(visitor)} 친구가 놀러 왔어요"
                 : streak >= 2 ? $"{streak}일째 이어가는 중이에요. 오늘 밤도 함께해요" : "오늘 밤도 푹 자요";

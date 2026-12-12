@@ -207,6 +207,14 @@ internal static class Program
             old.pendingReward = new PendingReward { day = "2026-12-05" };
             old.Sanitize();
             Check(old.rewardBoxes.Count == 1 && !old.pendingReward.HasValue, "migrate old pending reward");
+            // 예전 표로 뽑은 상자(보너스 아이템 + 재료)는 새 표로 다시 뽑힘
+            var ob = PlayerData.CreateNew(T(1, 12));
+            var oldBox = new PendingReward { day = "2026-12-09" };
+            Inventory.Add(oldBox.materials, MaterialIds.Stone, 1); Inventory.Add(oldBox.items, "log_bench", 1);
+            ob.rewardBoxes.Add(oldBox);
+            ob.Sanitize();
+            var nb = ob.rewardBoxes[0];
+            Check(nb.tableVersion == RewardCalculator.TableVersion && !(Total(nb.materials) > 0 && nb.items.Count > 0), "old box rerolled with new table");
         }
 
         // --- 판다 정리 (꾸미기 아이템에서 빠짐) ---

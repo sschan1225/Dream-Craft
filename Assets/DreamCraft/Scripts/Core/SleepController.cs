@@ -103,6 +103,7 @@ namespace DreamCraft.Core
                     day = day,
                     materials = RewardCalculator.Calculate(end - start, day),
                     items = RewardCalculator.BoxItems(end - start, day),
+                    tableVersion = RewardCalculator.TableVersion,
                     streak = _data.streak,
                     visitorItemId = visitor,
                 });

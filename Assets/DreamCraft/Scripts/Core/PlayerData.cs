@@ -46,6 +46,7 @@ namespace DreamCraft.Core
         public List<CountEntry> items = new List<CountEntry>();   // 보너스/연속 보상으로 받은 완성 아이템
         public int streak;                                         // 이 보상으로 몇 일 연속 성공인지
         public string visitorItemId = "";                          // 토템 덕분에 놀러 온 동물 (없으면 빈 값)
+        public int tableVersion;                                   // 어떤 상자 확률표로 뽑았는지 (예전 표면 다시 뽑음)
         public bool HasValue => !string.IsNullOrEmpty(day);
     }
 
@@ -158,7 +159,12 @@ namespace DreamCraft.Core
             settings.language ??= "ko";
             if (pendingReward.HasValue) { rewardBoxes.Insert(0, pendingReward); pendingReward = new PendingReward(); }
             rewardBoxes.RemoveAll(b => b == null || !b.HasValue);
-            foreach (var b in rewardBoxes) { b.materials ??= new List<CountEntry>(); b.items ??= new List<CountEntry>(); b.visitorItemId ??= ""; }
+            foreach (var b in rewardBoxes)
+            {
+                b.materials ??= new List<CountEntry>(); b.items ??= new List<CountEntry>(); b.visitorItemId ??= "";
+                // 확률표가 바뀌기 전에 뽑아둔 상자는 새 표로 다시 뽑아요 (예전 10% 보너스 아이템 등이 남지 않게)
+                if (b.tableVersion < RewardCalculator.TableVersion) RewardCalculator.Reroll(b);
+            }
             if (GetWorld(ThemeIds.Forest) == null) worlds.Add(new WorldSave { worldId = ThemeIds.Forest });
         }
 
