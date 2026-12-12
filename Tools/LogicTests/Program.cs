@@ -221,6 +221,28 @@ internal static class Program
             Check(nb.tableVersion == RewardCalculator.TableVersion && !(Total(nb.materials) > 0 && nb.items.Count > 0), "old box rerolled with new table");
         }
 
+        // --- 겹침 방지 ---
+        {
+            var od = PlayerData.CreateNew(T(1, 12));
+            Inventory.Add(od.items, "tiger", 3);
+            Check(WorldEditor.TryPlace(od, ThemeIds.Forest, "tiger", 0, 0, 0, out _), "place tiger 1");
+            Check(!WorldEditor.TryPlace(od, ThemeIds.Forest, "tiger", 1.5f, 0, 0, out _) && Inventory.Get(od.items, "tiger") == 2, "tiger too close: refused, stays in bag");
+            Check(WorldEditor.TryPlace(od, ThemeIds.Forest, "tiger", 2.5f, 0, 0, out _), "tiger far enough: placed");
+            // 예전에 겹쳐 놓인 저장 데이터 정리
+            var w = od.GetWorld(ThemeIds.Forest);
+            w.placements.Add(new Placement { itemId = "tiger", x = 0.5f, z = 0.5f });
+            od.Sanitize();
+            bool anyOverlap = false;
+            for (int i = 0; i < w.placements.Count; i++)
+                for (int j = i + 1; j < w.placements.Count; j++)
+                {
+                    var a = w.placements[i]; var b = w.placements[j];
+                    float min = WorldEditor.FootprintRadius(a.itemId) + WorldEditor.FootprintRadius(b.itemId);
+                    if ((a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z) < min * min - 1e-3f) anyOverlap = true;
+                }
+            Check(!anyOverlap && w.placements.Count + Inventory.Get(od.items, "tiger") == 4, "old overlaps moved apart (nothing lost)");
+        }
+
         // --- 판다 정리 (꾸미기 아이템에서 빠짐) ---
         {
             var pd = PlayerData.CreateNew(T(1, 12));

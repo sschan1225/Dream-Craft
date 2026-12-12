@@ -155,6 +155,7 @@ namespace DreamCraft.Core
             mail.RemoveAll(m => m == null);
             foreach (var m in mail) { m.materials ??= new List<CountEntry>(); m.items ??= new List<CountEntry>(); }
             RemoveRetiredItems();
+            foreach (var w in worlds) WorldEditor.ResolveOverlaps(this, w); // 예전에 겹쳐 놓인 물건 정리
             settings ??= new GameSettings();
             settings.language ??= "ko";
             if (pendingReward.HasValue) { rewardBoxes.Insert(0, pendingReward); pendingReward = new PendingReward(); }
