@@ -72,8 +72,7 @@ namespace DreamCraft.Game
                 cam = new GameObject("Main Camera").AddComponent<Camera>();
                 cam.tag = "MainCamera";
             }
-            cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.82f, 0.79f, 0.98f); // 라벤더빛 하늘
+            // 하늘색/별/달빛은 NightSky에서 설정
 
             if (FindFirstObjectByType<Light>() == null)
             {

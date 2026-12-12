@@ -38,6 +38,7 @@ namespace DreamCraft.World
         {
             _data = data; _worldId = worldId; _cam = cam;
             BuildEnvironment();
+            NightSky.Create(transform, cam);
             var pivot = new GameObject("CameraPivot").transform;
             pivot.SetParent(transform, false);
             Controls = gameObject.AddComponent<WorldInput>();
