@@ -39,7 +39,7 @@ namespace DreamCraft.UI
         public static readonly Color SubSoft = TextMuted;
 
         public const float CardRadius = 50f;
-        public const float PillRadius = 999f;
+        public const float PillRadius = 34f; // 알약(완전 둥근) 대신 살짝 둥근 사각형
 
         public static Color Hex(string hex)
         {
@@ -76,7 +76,7 @@ namespace DreamCraft.UI
 
         // ===== 코드로 만드는 이미지 (둥근 사각형, 테두리, 원, 고리, 배경) =====
         private const int RoundTex = 128, RoundBorder = 60;
-        private static Sprite _round, _outline, _circle, _ring;
+        private static Sprite _round, _outline, _circle, _ring, _glow;
         private static Texture2D _bg, _vignette;
 
         private static Texture2D NewTex(int w, int h)
@@ -146,6 +146,28 @@ namespace DreamCraft.UI
                 tex.Apply();
                 _circle = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f);
                 return _circle;
+            }
+        }
+
+        /// <summary>가운데가 밝고 바깥으로 부드럽게 사라지는 빛 (반딧불, 달무리)</summary>
+        public static Sprite GlowSprite
+        {
+            get
+            {
+                if (_glow != null) return _glow;
+                const int n = 128;
+                var tex = NewTex(n, n);
+                for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(n / 2f, n / 2f)) / (n / 2f);
+                    float core = Mathf.Clamp01(1f - d / 0.18f);
+                    float halo = Mathf.Pow(Mathf.Clamp01(1f - d), 2.4f) * 0.55f;
+                    tex.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01(core + halo)));
+                }
+                tex.Apply();
+                _glow = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f);
+                return _glow;
             }
         }
 
@@ -412,7 +434,7 @@ namespace DreamCraft.UI
         private static void ResetStatics()
         {
             _light = _regular = _semi = _bold = _logo = null;
-            _round = _outline = _circle = _ring = null;
+            _round = _outline = _circle = _ring = _glow = null;
             _bg = _vignette = null;
         }
     }

@@ -26,7 +26,7 @@ namespace DreamCraft.World
         private System.Action _tourEnd;
         public bool IsTouring => _touring;
 
-        private float _yaw = 45f, _pitch = 40f, _distance = 18f;
+        private float _yaw = 45f, _pitch = 36f, _distance = 24f;
         private Vector2 _downPos, _lastPos;
         private float _downTime;
         private bool _dragging, _pointerDown, _downOverUI;
@@ -63,7 +63,7 @@ namespace DreamCraft.World
             _touring = false;
             _tourEnd = null;
             Pivot.localPosition = Vector3.zero;
-            _pitch = 40f; _distance = 18f;
+            _pitch = 36f; _distance = 24f;
         }
 
         private void UpdateTour()
@@ -103,14 +103,14 @@ namespace DreamCraft.World
                 var t0 = Input.GetTouch(0); var t1 = Input.GetTouch(1);
                 float d = Vector2.Distance(t0.position, t1.position);
                 if (t1.phase == TouchPhase.Began) _lastPinch = d;
-                _distance = Mathf.Clamp(_distance - (d - _lastPinch) * 0.03f, 6f, 30f);
+                _distance = Mathf.Clamp(_distance - (d - _lastPinch) * 0.03f, 6f, 40f);
                 _lastPinch = d;
                 _pointerDown = false; // 핀치 중엔 탭/회전 취소
                 return;
             }
 
             float scroll = Input.mouseScrollDelta.y;
-            if (Mathf.Abs(scroll) > 0.01f) _distance = Mathf.Clamp(_distance - scroll * 1.5f, 6f, 30f);
+            if (Mathf.Abs(scroll) > 0.01f) _distance = Mathf.Clamp(_distance - scroll * 1.5f, 6f, 40f);
 
             if (Input.GetMouseButtonDown(0))
             {
