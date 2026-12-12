@@ -21,3 +21,7 @@
 - `NativePlugins` : iOS/Android 진짜 잠금 코드 초안 (아직 미사용)
 - `Tools/LogicTests` : 규칙 자동 테스트 (`dotnet run --project Tools/LogicTests`)
 - `Docs` : Firebase 연결 계획
+
+## 사용한 무료 에셋
+- Kenney Nature Kit (CC0) – 나무, 덤불, 바위, 버섯, 통나무, 풀, 꽃 (`Assets/DreamCraft/Resources/Models`, `Decor`)
+- 주아체 Jua (SIL OFL) – `Assets/DreamCraft/Resources/Fonts`

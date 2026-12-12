@@ -163,6 +163,8 @@ namespace DreamCraft.World
             var rng = new System.Random(5);
             float R() => (float)rng.NextDouble();
 
+            var grassModels = LowPolyModels.LoadModels("Decor/grass");
+            var flowerModels = LowPolyModels.LoadModels("Decor/flower");
             Color[] flowerColors = { new Color(1f, 0.80f, 0.42f), new Color(0.95f, 0.70f, 0.85f), new Color(0.78f, 0.72f, 1f), Color.white };
             for (int i = 0; i < 140; i++)
             {
@@ -170,12 +172,27 @@ namespace DreamCraft.World
                 float x = Mathf.Cos(ang) * rad, z = Mathf.Sin(ang) * rad;
                 var pos = new Vector3(x, HeightAt(x, z), z);
                 float kind = R();
-                if (kind < 0.62f) GrassTuft(root, pos, R);
-                else if (kind < 0.88f) Flower(root, pos, flowerColors[rng.Next(flowerColors.Length)], R);
+                if (kind < 0.62f)
+                {
+                    if (grassModels.Length > 0) Decor(root, grassModels[rng.Next(grassModels.Length)], pos, 0.22f + R() * 0.15f, R);
+                    else GrassTuft(root, pos, R);
+                }
+                else if (kind < 0.88f)
+                {
+                    if (flowerModels.Length > 0) Decor(root, flowerModels[rng.Next(flowerModels.Length)], pos, 0.28f + R() * 0.12f, R);
+                    else Flower(root, pos, flowerColors[rng.Next(flowerColors.Length)], R);
+                }
                 else Pebble(root, pos, R);
             }
             // 작은 장식이 많아서 하나로 묶어 그리기 (폰 성능용)
             StaticBatchingUtility.Combine(root.gameObject);
+        }
+
+        private static void Decor(Transform root, GameObject prefab, Vector3 pos, float height, System.Func<float> R)
+        {
+            var go = LowPolyModels.InstantiateFitted(prefab, root, height);
+            go.transform.localPosition = pos;
+            go.transform.localRotation = Quaternion.Euler(0, R() * 360f, 0);
         }
 
         private static void GrassTuft(Transform root, Vector3 pos, System.Func<float> R)

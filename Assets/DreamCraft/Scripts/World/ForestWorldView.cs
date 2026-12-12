@@ -76,7 +76,8 @@ namespace DreamCraft.World
 
         private void Spawn(Placement p)
         {
-            var go = LowPolyModels.Build(p.itemId);
+            int variant = Mathf.Abs(Mathf.RoundToInt(p.x * 7f + p.z * 13f)); // 위치마다 다른 모양
+            var go = LowPolyModels.Build(p.itemId, variant);
             go.transform.SetParent(_itemsRoot, false);
             go.transform.localPosition = new Vector3(p.x, _island.HeightAt(p.x, p.z), p.z);
             go.transform.localEulerAngles = new Vector3(0, p.rotY, 0);

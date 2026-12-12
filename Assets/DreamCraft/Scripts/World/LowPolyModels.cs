@@ -47,11 +47,11 @@ namespace DreamCraft.World
         {
             switch (itemId)
             {
-                case "pine_tree": return 2.2f;
-                case "bush": return 0.7f;
-                case "rock": return 0.6f;
-                case "mushroom": return 0.45f;
-                case "log_bench": return 0.5f;
+                case "pine_tree": return 2.6f;
+                case "bush": return 0.8f;
+                case "rock": return 0.75f;
+                case "mushroom": return 0.5f;
+                case "log_bench": return 0.45f;
                 case "torch": return 1.2f;
                 default: return 1f;
             }
@@ -61,27 +61,53 @@ namespace DreamCraft.World
         /// Resources/Models/{itemId} 에 3D 모델(FBX 등)이 있으면 그걸 쓰고, 없으면 코드로 만든 임시 모델을 써요.
         /// 동물은 잠자는 모션 때문에 지금은 코드 모델을 써요.
         /// </summary>
-        private static GameObject TryBuildFromAsset(string itemId)
+        private static readonly Dictionary<string, GameObject[]> ModelCache = new Dictionary<string, GameObject[]>();
+
+        /// <summary>Resources/{folder} 안의 3D 모델들 (여러 개면 변형으로 사용)</summary>
+        public static GameObject[] LoadModels(string folder)
         {
-            var prefab = Resources.Load<GameObject>("Models/" + itemId);
-            if (prefab == null) return null;
-            var root = new GameObject(itemId);
+            if (ModelCache.TryGetValue(folder, out var list)) return list;
+            list = Resources.LoadAll<GameObject>(folder);
+            System.Array.Sort(list, (a, b) => string.CompareOrdinal(a.name, b.name));
+            ModelCache[folder] = list;
+            return list;
+        }
+
+        /// <summary>외부 모델을 목표 높이에 맞추고 바닥을 y=0에 붙여서 만들기 (콜라이더 없음)</summary>
+        public static GameObject InstantiateFitted(GameObject prefab, Transform parent, float targetHeight)
+        {
+            var root = new GameObject(prefab.name);
+            if (parent != null) root.transform.SetParent(parent, false);
             var model = Object.Instantiate(prefab, root.transform, false);
             model.name = "Model";
             foreach (var c in model.GetComponentsInChildren<Collider>()) Object.Destroy(c);
-
-            // 크기와 바닥 높이 맞추기
             var renderers = model.GetComponentsInChildren<Renderer>();
             if (renderers.Length > 0)
             {
-                var b = renderers[0].bounds;
-                foreach (var r in renderers) b.Encapsulate(r.bounds);
-                float scale = b.size.y > 0.001f ? TargetHeight(itemId) / b.size.y : 1f;
+                var b = WorldBounds(renderers);
+                float scale = b.size.y > 0.001f ? targetHeight / b.size.y : 1f;
                 model.transform.localScale *= scale;
-                b = renderers[0].bounds;
-                foreach (var r in renderers) b.Encapsulate(r.bounds);
-                model.transform.position += new Vector3(root.transform.position.x - b.center.x, root.transform.position.y - b.min.y, root.transform.position.z - b.center.z);
+                b = WorldBounds(renderers);
+                var basePos = root.transform.position;
+                model.transform.position += new Vector3(basePos.x - b.center.x, basePos.y - b.min.y, basePos.z - b.center.z);
             }
+            return root;
+        }
+
+        private static Bounds WorldBounds(Renderer[] renderers)
+        {
+            var b = renderers[0].bounds;
+            foreach (var r in renderers) b.Encapsulate(r.bounds);
+            return b;
+        }
+
+        private static GameObject TryBuildFromAsset(string itemId, int variant)
+        {
+            var models = LoadModels("Models/" + itemId);
+            if (models.Length == 0) return null;
+            var prefab = models[Mathf.Abs(variant) % models.Length];
+            var root = InstantiateFitted(prefab, null, TargetHeight(itemId));
+            root.name = itemId;
             if (itemId == "torch") AddTorchLight(root, new Vector3(0, TargetHeight(itemId) * 0.95f, 0));
             AddBoundsCollider(root);
             return root;
@@ -97,11 +123,12 @@ namespace DreamCraft.World
             lightGo.AddComponent<Flicker>();
         }
 
-        public static GameObject Build(string itemId)
+        /// <param name="variant">같은 아이템도 모양이 조금씩 다르게 (모델이 여러 개일 때)</param>
+        public static GameObject Build(string itemId, int variant = 0)
         {
             if (itemId != "panda" && itemId != "tiger")
             {
-                var fromAsset = TryBuildFromAsset(itemId);
+                var fromAsset = TryBuildFromAsset(itemId, variant);
                 if (fromAsset != null) return fromAsset;
             }
             var root = new GameObject(itemId);
