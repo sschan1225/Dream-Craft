@@ -173,8 +173,9 @@ namespace DreamCraft.World
 
             // 주변에 떠 있는 작은 섬들 (하늘에 떠다니는 느낌)
             var grassMat = TexturedMat(GrassTexture());
-            var minis = new[] { new Vector3(-17f, -3.5f, 9f), new Vector3(16f, 1.5f, -12f), new Vector3(9f, -6f, 18f) };
-            float[] miniR = { 2.4f, 1.6f, 1.9f };
+            // 카메라가 도는 길(반지름 약 26)보다 멀리 둬서 화면 앞을 가리지 않게
+            var minis = new[] { new Vector3(-36f, -2f, 22f), new Vector3(30f, -7f, 30f) };
+            float[] miniR = { 3.2f, 2.6f };
             for (int i = 0; i < minis.Length; i++)
             {
                 var mini = new GameObject("MiniIsland" + i).transform;
@@ -318,30 +319,38 @@ namespace DreamCraft.World
 
             // 1) 빽빽한 숲: 가운데(꾸미기 공간)를 빼고, 바깥으로 갈수록 촘촘하게
             var bushes = LowPolyModels.LoadModels("Decor/shrub");
+            // 숲 무리(작은 숲) 몇 개 + 드문드문 홀로 선 나무. 무리 사이엔 빈 풀밭을 남겨요.
+            const float clearing = 5.5f;
             var placed = new List<Vector2>();
-            const float clearing = 5.2f;
-            for (int tries = 0; tries < 2500 && placed.Count < 85; tries++)
+            bool TryTree(Vector2 p, float minGap)
             {
-                var p = RandomIn(clearing, Radius - 0.6f);
-                float edge = (p.magnitude - clearing) / (Radius - clearing); // 0=안쪽, 1=가장자리
-                if (R() > 0.25f + edge * 0.9f) continue;                      // 바깥쪽일수록 더 많이
-                float minGap = Mathf.Lerp(1.5f, 1.05f, edge);
-                bool ok = true;
-                foreach (var q in placed) if ((q - p).sqrMagnitude < minGap * minGap) { ok = false; break; }
-                if (!ok) continue;
+                if (p.magnitude > Radius - 0.7f || p.magnitude < clearing) return false;
+                foreach (var q in placed) if ((q - p).sqrMagnitude < minGap * minGap) return false;
                 placed.Add(p);
                 bool pine = R() < 0.35f;
-                float hgt = pine ? 2.6f + R() * 1.6f : 2.4f + R() * 1.7f;
-                hgt *= Mathf.Lerp(0.8f, 1.15f, edge); // 바깥 나무가 조금 더 커서 숲이 감싸는 느낌
+                float hgt = pine ? 2.4f + R() * 1.4f : 2.2f + R() * 1.5f;
                 Put(pine ? pines : trees, p, hgt);
                 if (R() < 0.5f) Put(grass, p + new Vector2(Gauss(), Gauss()) * 0.7f, 0.25f + R() * 0.15f);
+                return true;
             }
-            // 나무 사이 덤불
-            for (int i = 0; i < 40; i++)
+            int groves = 6;
+            float groveStart = R() * Mathf.PI * 2f;
+            for (int g = 0; g < groves; g++)
             {
-                var p = RandomIn(clearing - 0.5f, Radius - 0.5f);
-                Put(bushes, p, 0.45f + R() * 0.4f);
+                // 무리를 섬 둘레에 고르지 않게 배치 (간격이 들쭉날쭉해야 자연스러움)
+                float ang = groveStart + (g + (R() - 0.5f) * 0.5f) / groves * Mathf.PI * 2f;
+                float rr = Mathf.Lerp(7.5f, 10f, R());
+                var c = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * rr;
+                int want = 3 + rng.Next(5);
+                for (int k = 0, n = 0; k < 40 && n < want; k++)
+                    if (TryTree(c + new Vector2(Gauss(), Gauss()) * 1.8f, 1.6f)) n++;
             }
+            for (int k = 0, n = 0; k < 200 && n < 8; k++) // 홀로 선 나무
+                if (TryTree(RandomIn(clearing, Radius - 0.8f), 3.0f)) n++;
+            // 나무 사이 덤불
+            foreach (var t in placed) // 덤불은 나무 곁에
+                if (R() < 0.45f) Put(bushes, t + new Vector2(Gauss(), Gauss()) * 1.1f, 0.4f + R() * 0.4f);
+            for (int i = 0; i < 8; i++) Put(bushes, RandomIn(clearing - 1f, Radius - 0.6f), 0.4f + R() * 0.35f);
             // 2) 큰 돌 몇 개
             for (int i = 0; i < 5; i++) Put(stones, RandomIn(Radius - 3f, Radius - 1.2f), 0.9f + R() * 0.8f);
 
