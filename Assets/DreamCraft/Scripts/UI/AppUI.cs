@@ -25,6 +25,7 @@ namespace DreamCraft.UI
         private Text _worldHint;
         private Button[] _tabButtons;
         private GameObject _menuBackground;
+        private Canvas _mainCanvas;
 
         private GameObject _lockScreen;
         private Text _lockRemaining, _lockUntil, _lockMethod;
@@ -68,6 +69,7 @@ namespace DreamCraft.UI
         private void BuildLayout()
         {
             var canvas = UIFactory.CreateCanvas(transform, "MainCanvas", 0);
+            _mainCanvas = canvas;
             _menuBackground = UIFactory.Gradient(canvas.transform, "DreamyBackground", UIFactory.BgTop, UIFactory.BgBottom).gameObject;
             var safe = UIFactory.Rect(canvas.transform, "SafeArea");
             UIFactory.Stretch(safe);
@@ -128,99 +130,138 @@ namespace DreamCraft.UI
             _worldTray = trayBg.rectTransform;
         }
 
+        private const float GiveUpCountdownSeconds = 10f;
+        private CanvasGroup _lockInfo, _lockBottom, _countdownGroup;
+        private Text _countdownText;
+        private float _countdown = -1f; // -1 = 카운트다운 아님
+
+        /// <summary>
+        /// 잠금 화면: 뒤로 내가 만든 숲(3D)이 밤하늘 아래 천천히 돌며 보이고,
+        /// 위에는 남은 시간, 아래에는 허용 앱/포기 버튼.
+        /// </summary>
         private void BuildLockScreen()
         {
             var canvas = UIFactory.CreateCanvas(transform, "LockCanvas", 100);
-            var bg = UIFactory.Panel(canvas.transform, "LockScreen", UIFactory.NightTop);
-            UIFactory.Stretch(bg.rectTransform);
-            _lockScreen = bg.gameObject;
-            UIFactory.Gradient(bg.transform, "NightSky", UIFactory.NightTop, UIFactory.NightBottom);
-            AddStars(bg.transform);
+            var root = UIFactory.Panel(canvas.transform, "LockScreen", new Color(0, 0, 0, 0)); // 투명하지만 터치는 막음
+            UIFactory.Stretch(root.rectTransform);
+            _lockScreen = root.gameObject;
 
-            var safe = UIFactory.Stretch(UIFactory.Rect(bg.transform, "Safe"));
+            var clear = new Color(UIFactory.NightTop.r, UIFactory.NightTop.g, UIFactory.NightTop.b, 0f);
+            var shade = new Color(UIFactory.NightTop.r, UIFactory.NightTop.g, UIFactory.NightTop.b, 0.85f);
+            var topShade = UIFactory.Gradient(root.transform, "TopShade", shade, clear).rectTransform;
+            topShade.anchorMin = new Vector2(0, 0.55f); topShade.anchorMax = Vector2.one;
+            var bottomShade = UIFactory.Gradient(root.transform, "BottomShade", clear, shade).rectTransform;
+            bottomShade.anchorMin = Vector2.zero; bottomShade.anchorMax = new Vector2(1, 0.5f);
+
+            var safe = UIFactory.Stretch(UIFactory.Rect(root.transform, "Safe"));
             safe.gameObject.AddComponent<SafeArea>();
-            var col = UIFactory.Stretch(UIFactory.Rect(safe, "Column"), 60, 60, 160, 80);
-            var v = UIFactory.VList(col, 30);
-            v.childAlignment = TextAnchor.UpperCenter;
 
-            // 달 (금색 원 + 겹친 원으로 초승달)
-            var moonBox = UIFactory.Rect(col, "Moon");
-            UIFactory.Size(moonBox, 170);
-            var moon = UIFactory.Panel(moonBox, "MoonDisc", UIFactory.PointColor);
-            moon.sprite = UIFactory.CircleSprite;
-            moon.rectTransform.anchorMin = moon.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
-            moon.rectTransform.sizeDelta = new Vector2(150, 150);
-            var bite = UIFactory.Panel(moon.transform, "MoonBite", Color.Lerp(UIFactory.NightBottom, UIFactory.NightTop, 0.85f)); // 배경색과 맞춰 초승달처럼
-            bite.sprite = UIFactory.CircleSprite;
-            bite.rectTransform.anchorMin = bite.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
-            bite.rectTransform.sizeDelta = new Vector2(130, 130);
-            bite.rectTransform.anchoredPosition = new Vector2(42, 28);
-            var lockTitle = UIFactory.Label(col, "꿈나라 여행 중", 50, UIFactory.PointColor, TextAnchor.MiddleCenter);
-            UIFactory.Size(lockTitle, 80);
-            _lockUntil = UIFactory.Label(col, "", 56, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
-            UIFactory.Size(_lockUntil, 100);
-            _lockRemaining = UIFactory.Label(col, "", 96, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            // ---- 위: 남은 시간 ----
+            var top = UIFactory.Rect(safe, "Top");
+            top.anchorMin = new Vector2(0, 1); top.anchorMax = new Vector2(1, 1); top.pivot = new Vector2(0.5f, 1);
+            top.sizeDelta = new Vector2(-120, 520); top.anchoredPosition = new Vector2(0, -60);
+            UIFactory.VList(top, 6).childAlignment = TextAnchor.UpperCenter;
+            _lockInfo = top.gameObject.AddComponent<CanvasGroup>();
+            UIFactory.Size(UIFactory.Label(top, "꿈나라 여행 중", 46, UIFactory.PointColor, TextAnchor.MiddleCenter), 70);
+            _lockUntil = UIFactory.Label(top, "", 44, Color.white, TextAnchor.MiddleCenter);
+            UIFactory.Size(_lockUntil, 70);
+            _lockRemaining = UIFactory.Label(top, "", 110, Color.white, TextAnchor.MiddleCenter);
             UIFactory.Size(_lockRemaining, 150);
-            var info = UIFactory.Label(col, "끝까지 지키면 재료를 받을 수 있어요.\n폰은 내려놓고 푹 자요!", 38, UIFactory.MainLight, TextAnchor.MiddleCenter);
-            UIFactory.Size(info, 140);
+            UIFactory.Size(UIFactory.Label(top, "끝까지 지키면 재료를 받을 수 있어요. 폰은 내려놓고 푹 자요!", 32, UIFactory.MainLight, TextAnchor.MiddleCenter), 100);
 
-            var allowTitle = UIFactory.Label(col, "잠금 중에도 쓸 수 있는 앱", 34, UIFactory.SubSoft, TextAnchor.MiddleCenter);
-            UIFactory.Size(allowTitle, 60);
-            var row = UIFactory.HRow(col, 140);
-            var nightBtn = UIFactory.Hex("4B4590");
+            // ---- 아래: 허용 앱 + 포기 ----
+            var bottom = UIFactory.Rect(safe, "Bottom");
+            bottom.anchorMin = Vector2.zero; bottom.anchorMax = new Vector2(1, 0); bottom.pivot = new Vector2(0.5f, 0);
+            bottom.sizeDelta = new Vector2(-100, 640); bottom.anchoredPosition = new Vector2(0, 50);
+            var bv = UIFactory.VList(bottom, 18);
+            bv.childAlignment = TextAnchor.LowerCenter;
+            _lockBottom = bottom.gameObject.AddComponent<CanvasGroup>();
+            UIFactory.Size(UIFactory.Label(bottom, "잠금 중에도 쓸 수 있는 앱", 32, UIFactory.MainLight, TextAnchor.MiddleCenter), 50);
+            var row = UIFactory.HRow(bottom, 130);
+            var nightBtn = new Color(0.29f, 0.27f, 0.56f, 0.9f);
             UIFactory.Button(row.transform, "전화", AllowedApps.OpenPhone, nightBtn);
             UIFactory.Button(row.transform, "문자", AllowedApps.OpenMessages, nightBtn);
             UIFactory.Button(row.transform, "알람", AllowedApps.OpenAlarm, nightBtn);
-
-            var spacer = UIFactory.Rect(col, "Spacer");
-            UIFactory.Size(spacer.GetComponent<RectTransform>(), 120);
-
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            var dbg = UIFactory.HRow(col, 100);
-            var dbgColor = UIFactory.Hex("2C2860");
-            UIFactory.Button(dbg.transform, "[테스트] +1시간", () => _app.DebugAdvance(TimeSpan.FromHours(1)), dbgColor, 32);
-            UIFactory.Button(dbg.transform, "[테스트] +3시간", () => _app.DebugAdvance(TimeSpan.FromHours(3)), dbgColor, 32);
+            var dbg = UIFactory.HRow(bottom, 90);
+            var dbgColor = new Color(0.17f, 0.16f, 0.38f, 0.9f);
+            UIFactory.Button(dbg.transform, "[테스트] +1시간", () => _app.DebugAdvance(TimeSpan.FromHours(1)), dbgColor, 30);
+            UIFactory.Button(dbg.transform, "[테스트] +3시간", () => _app.DebugAdvance(TimeSpan.FromHours(3)), dbgColor, 30);
 #endif
-            var giveUp = UIFactory.Button(col, "잠금 포기하기", ShowGiveUpConfirm, UIFactory.Hex("5A3A6E"), 36);
+            var giveUp = UIFactory.Button(bottom, "잠금 포기하기", StartGiveUpCountdown, new Color(0.35f, 0.23f, 0.43f, 0.92f), 36);
             UIFactory.Size(giveUp, 110);
-            _lockMethod = UIFactory.Label(col, "", 28, UIFactory.SubSoft, TextAnchor.MiddleCenter);
-            UIFactory.Size(_lockMethod, 50);
+            _lockMethod = UIFactory.Label(bottom, "", 26, UIFactory.SubSoft, TextAnchor.MiddleCenter);
+            UIFactory.Size(_lockMethod, 40);
 
-            // 포기 확인창
-            var dim = UIFactory.Panel(bg.transform, "Confirm", new Color(0.05f, 0.04f, 0.15f, 0.75f));
+            // ---- 포기 카운트다운 (10초 동안 내 숲 둘러보기) ----
+            var cd = UIFactory.Stretch(UIFactory.Rect(safe, "Countdown"));
+            _countdownGroup = cd.gameObject.AddComponent<CanvasGroup>();
+            var cdTop = UIFactory.Rect(cd, "CdTop");
+            cdTop.anchorMin = new Vector2(0, 1); cdTop.anchorMax = new Vector2(1, 1); cdTop.pivot = new Vector2(0.5f, 1);
+            cdTop.sizeDelta = new Vector2(-120, 360); cdTop.anchoredPosition = new Vector2(0, -60);
+            UIFactory.VList(cdTop, 4).childAlignment = TextAnchor.UpperCenter;
+            _countdownText = UIFactory.Label(cdTop, "10", 150, UIFactory.PointColor, TextAnchor.MiddleCenter);
+            UIFactory.Size(_countdownText, 190);
+            UIFactory.Size(UIFactory.Label(cdTop, "포기하기 전에, 내가 만든 숲을 한 번 봐요", 36, Color.white, TextAnchor.MiddleCenter), 70);
+            var keep = UIFactory.Button(cd, "계속 잠그기", CancelGiveUp, UIFactory.Primary, 42);
+            var krt = (RectTransform)keep.transform;
+            krt.anchorMin = new Vector2(0, 0); krt.anchorMax = new Vector2(1, 0); krt.pivot = new Vector2(0.5f, 0);
+            krt.sizeDelta = new Vector2(-100, 130); krt.anchoredPosition = new Vector2(0, 80);
+
+            // ---- 마지막 확인창 ----
+            var dim = UIFactory.Panel(root.transform, "Confirm", new Color(0.05f, 0.04f, 0.15f, 0.6f));
             UIFactory.Stretch(dim.rectTransform);
             _confirm = dim.gameObject;
             var box = UIFactory.CardBox(dim.transform);
             box.anchorMin = box.anchorMax = new Vector2(0.5f, 0.5f);
             box.sizeDelta = new Vector2(900, 560);
-            var q = UIFactory.Label(box, "정말 포기할까요?", 50, UIFactory.TextDark, TextAnchor.MiddleCenter, FontStyle.Bold);
-            UIFactory.Size(q, 100);
-            var w = UIFactory.Label(box, "포기하면 오늘은 재료를 받을 수 없어요.", 38, UIFactory.TextSub, TextAnchor.MiddleCenter);
-            UIFactory.Size(w, 120);
+            UIFactory.Size(UIFactory.Label(box, "정말 포기할까요?", 50, UIFactory.TextDark, TextAnchor.MiddleCenter), 100);
+            UIFactory.Size(UIFactory.Label(box, "포기하면 오늘은 재료를 받을 수 없어요.", 38, UIFactory.TextSub, TextAnchor.MiddleCenter), 120);
             var r = UIFactory.HRow(box, 130);
-            UIFactory.Button(r.transform, "계속 잠그기", () => _confirm.SetActive(false), UIFactory.Primary);
-            UIFactory.Button(r.transform, "포기하기", () => { _confirm.SetActive(false); _app.GiveUpLock(); }, UIFactory.Danger);
-            _confirm.SetActive(false);
+            UIFactory.Button(r.transform, "계속 잠그기", CancelGiveUp, UIFactory.Primary);
+            UIFactory.Button(r.transform, "포기하기", () => { ResetGiveUpUI(); _app.GiveUpLock(); }, UIFactory.Danger);
+
+            ResetGiveUpUI();
         }
 
-        private void ShowGiveUpConfirm() => _confirm.SetActive(true);
-
-        /// <summary>잠금 화면 밤하늘에 반짝이는 별</summary>
-        private static void AddStars(Transform parent)
+        private void StartGiveUpCountdown()
         {
-            var rng = new System.Random(7);
-            var layer = UIFactory.Stretch(UIFactory.Rect(parent, "Stars"));
-            for (int i = 0; i < 40; i++)
+            _countdown = GiveUpCountdownSeconds;
+            SetGroup(_lockInfo, false); SetGroup(_lockBottom, false); SetGroup(_countdownGroup, true);
+            _app.World.PlayGiveUpCinematic(GiveUpCountdownSeconds, () => { });
+        }
+
+        private void CancelGiveUp()
+        {
+            ResetGiveUpUI();
+            _app.World.StopCinematic();
+        }
+
+        private void ResetGiveUpUI()
+        {
+            _countdown = -1f;
+            _confirm.SetActive(false);
+            SetGroup(_lockInfo, true); SetGroup(_lockBottom, true); SetGroup(_countdownGroup, false);
+        }
+
+        private void UpdateCountdown()
+        {
+            if (_countdown < 0f) return;
+            _countdown -= Time.unscaledDeltaTime;
+            _countdownText.text = Mathf.CeilToInt(Mathf.Max(0f, _countdown)).ToString();
+            if (_countdown <= 0f)
             {
-                var star = UIFactory.Panel(layer, "Star", new Color(1f, 0.97f, 0.85f, 0.35f + (float)rng.NextDouble() * 0.5f));
-                star.sprite = UIFactory.CircleSprite;
-                star.raycastTarget = false;
-                var rt = star.rectTransform;
-                float x = (float)rng.NextDouble(), y = 0.35f + (float)rng.NextDouble() * 0.65f;
-                rt.anchorMin = rt.anchorMax = new Vector2(x, y);
-                float size = 4f + (float)rng.NextDouble() * 8f;
-                rt.sizeDelta = new Vector2(size, size);
+                _countdown = -1f;
+                SetGroup(_countdownGroup, false);
+                _confirm.SetActive(true); // 10초가 끝나면 마지막 확인
             }
+        }
+
+        private static void SetGroup(CanvasGroup g, bool on)
+        {
+            g.alpha = on ? 1f : 0f;
+            g.interactable = on;
+            g.blocksRaycasts = on;
         }
 
         private void BuildToast()
@@ -253,7 +294,9 @@ namespace DreamCraft.UI
         {
             bool locked = _app.Sleep.State == SleepState.Locked;
             _lockScreen.SetActive(locked);
-            if (!locked) _confirm.SetActive(false);
+            if (!locked && (_countdown >= 0f || _confirm.activeSelf)) ResetGiveUpUI();
+            _mainCanvas.gameObject.SetActive(!locked); // 잠금 중엔 메뉴를 숨기고 숲만 보이게
+            _app.World.SetLockedNight(locked);
 
             _homeScreen.SetActive(_tab == Tab.Home);
             _craftScreen.SetActive(_tab == Tab.Craft);
@@ -280,6 +323,7 @@ namespace DreamCraft.UI
                 _toastTimer -= Time.unscaledDeltaTime;
                 _toastGroup.alpha = Mathf.Clamp01(_toastTimer / 0.4f);
             }
+            UpdateCountdown();
             UpdateTimeTexts();
         }
 

@@ -81,24 +81,48 @@ namespace DreamCraft.World
                     l.type = LightType.Point; l.color = Flame; l.range = 4f; l.intensity = 1.5f;
                     break;
                 case "panda":
-                    Part(root, PrimitiveType.Sphere, White, new Vector3(0, 0.4f, 0), new Vector3(0.7f, 0.65f, 0.6f));
-                    Part(root, PrimitiveType.Sphere, Black, new Vector3(0, 0.3f, 0), new Vector3(0.72f, 0.3f, 0.62f));
-                    Part(root, PrimitiveType.Sphere, White, new Vector3(0, 0.85f, 0.1f), new Vector3(0.5f, 0.45f, 0.45f));
-                    Part(root, PrimitiveType.Sphere, Black, new Vector3(-0.18f, 1.05f, 0.1f), new Vector3(0.15f, 0.15f, 0.1f));
-                    Part(root, PrimitiveType.Sphere, Black, new Vector3(0.18f, 1.05f, 0.1f), new Vector3(0.15f, 0.15f, 0.1f));
-                    Part(root, PrimitiveType.Sphere, Black, new Vector3(-0.1f, 0.88f, 0.3f), new Vector3(0.1f, 0.12f, 0.06f));
-                    Part(root, PrimitiveType.Sphere, Black, new Vector3(0.1f, 0.88f, 0.3f), new Vector3(0.1f, 0.12f, 0.06f));
+                {
+                    var body = Group(root, "Body", Vector3.zero);
+                    Part(body, PrimitiveType.Sphere, White, new Vector3(0, 0.4f, 0), new Vector3(0.7f, 0.65f, 0.6f));
+                    Part(body, PrimitiveType.Sphere, Black, new Vector3(0, 0.3f, 0), new Vector3(0.72f, 0.3f, 0.62f));
+                    var head = Group(body, "Head", new Vector3(0, 0.85f, 0.1f));
+                    Part(head, PrimitiveType.Sphere, White, Vector3.zero, new Vector3(0.5f, 0.45f, 0.45f));
+                    Part(head, PrimitiveType.Sphere, Black, new Vector3(-0.18f, 0.2f, 0), new Vector3(0.15f, 0.15f, 0.1f));
+                    Part(head, PrimitiveType.Sphere, Black, new Vector3(0.18f, 0.2f, 0), new Vector3(0.15f, 0.15f, 0.1f));
+                    Part(head, PrimitiveType.Sphere, Black, new Vector3(-0.1f, 0.03f, 0.2f), new Vector3(0.11f, 0.13f, 0.06f));
+                    Part(head, PrimitiveType.Sphere, Black, new Vector3(0.1f, 0.03f, 0.2f), new Vector3(0.11f, 0.13f, 0.06f));
+                    var e1 = Part(head, PrimitiveType.Sphere, White, new Vector3(-0.1f, 0.04f, 0.23f), new Vector3(0.04f, 0.05f, 0.02f));
+                    var e2 = Part(head, PrimitiveType.Sphere, White, new Vector3(0.1f, 0.04f, 0.23f), new Vector3(0.04f, 0.05f, 0.02f));
+                    var anim = root.AddComponent<AnimalSleep>();
+                    anim.Setup(body, head, new[] { e1.transform, e2.transform }, null, bodyDrop: 0.12f, headDrop: 0.12f, zzzHeight: 1.25f);
                     break;
+                }
                 case "tiger":
-                    Part(root, PrimitiveType.Cube, Orange, new Vector3(0, 0.45f, 0), new Vector3(0.45f, 0.4f, 0.9f));
-                    Part(root, PrimitiveType.Cube, Orange, new Vector3(0, 0.65f, 0.55f), new Vector3(0.4f, 0.38f, 0.35f));
-                    Part(root, PrimitiveType.Cube, White, new Vector3(0, 0.58f, 0.73f), new Vector3(0.25f, 0.15f, 0.05f));
+                {
+                    var body = Group(root, "Body", Vector3.zero);
+                    Part(body, PrimitiveType.Cube, Orange, new Vector3(0, 0.45f, 0), new Vector3(0.45f, 0.4f, 0.9f));
                     for (int i = 0; i < 3; i++)
-                        Part(root, PrimitiveType.Cube, Black, new Vector3(0, 0.67f, -0.25f + i * 0.25f), new Vector3(0.47f, 0.05f, 0.06f));
-                    foreach (var p in new[] { new Vector3(-0.15f, 0.12f, 0.3f), new Vector3(0.15f, 0.12f, 0.3f), new Vector3(-0.15f, 0.12f, -0.3f), new Vector3(0.15f, 0.12f, -0.3f) })
-                        Part(root, PrimitiveType.Cube, Orange, p, new Vector3(0.12f, 0.25f, 0.12f));
-                    Part(root, PrimitiveType.Cube, Orange, new Vector3(0, 0.6f, -0.6f), new Vector3(0.06f, 0.06f, 0.4f), new Vector3(-30, 0, 0));
+                        Part(body, PrimitiveType.Cube, Black, new Vector3(0, 0.67f, -0.25f + i * 0.25f), new Vector3(0.47f, 0.05f, 0.06f));
+                    Part(body, PrimitiveType.Cube, Orange, new Vector3(0, 0.6f, -0.6f), new Vector3(0.06f, 0.06f, 0.4f), new Vector3(-30, 0, 0));
+                    var head = Group(body, "Head", new Vector3(0, 0.65f, 0.55f));
+                    Part(head, PrimitiveType.Cube, Orange, Vector3.zero, new Vector3(0.4f, 0.38f, 0.35f));
+                    Part(head, PrimitiveType.Cube, White, new Vector3(0, -0.07f, 0.18f), new Vector3(0.25f, 0.15f, 0.05f));
+                    Part(head, PrimitiveType.Cube, Orange, new Vector3(-0.14f, 0.22f, 0), new Vector3(0.1f, 0.1f, 0.06f));
+                    Part(head, PrimitiveType.Cube, Orange, new Vector3(0.14f, 0.22f, 0), new Vector3(0.1f, 0.1f, 0.06f));
+                    var e1 = Part(head, PrimitiveType.Cube, Black, new Vector3(-0.1f, 0.06f, 0.18f), new Vector3(0.06f, 0.06f, 0.02f));
+                    var e2 = Part(head, PrimitiveType.Cube, Black, new Vector3(0.1f, 0.06f, 0.18f), new Vector3(0.06f, 0.06f, 0.02f));
+                    var legs = new System.Collections.Generic.List<Transform>();
+                    foreach (var p in new[] { new Vector3(-0.15f, 0.25f, 0.3f), new Vector3(0.15f, 0.25f, 0.3f), new Vector3(-0.15f, 0.25f, -0.3f), new Vector3(0.15f, 0.25f, -0.3f) })
+                    {
+                        // 다리는 위쪽 끝을 기준으로 접히도록 그룹으로 감쌈
+                        var leg = Group(root, "Leg", p);
+                        Part(leg, PrimitiveType.Cube, Orange, new Vector3(0, -0.125f, 0), new Vector3(0.12f, 0.25f, 0.12f));
+                        legs.Add(leg);
+                    }
+                    var anim = root.AddComponent<AnimalSleep>();
+                    anim.Setup(body, head, new[] { e1.transform, e2.transform }, legs.ToArray(), bodyDrop: 0.2f, headDrop: 0.22f, zzzHeight: 1.05f);
                     break;
+                }
                 default:
                     Part(root, PrimitiveType.Cube, Color.magenta, new Vector3(0, 0.25f, 0), Vector3.one * 0.5f);
                     break;
@@ -107,11 +131,24 @@ namespace DreamCraft.World
             return root;
         }
 
+        private static Transform Group(GameObject root, string name, Vector3 pos) => Group(root.transform, name, pos);
+
+        private static Transform Group(Transform parent, string name, Vector3 pos)
+        {
+            var g = new GameObject(name).transform;
+            g.SetParent(parent, false);
+            g.localPosition = pos;
+            return g;
+        }
+
         private static GameObject Part(GameObject root, PrimitiveType type, Color c, Vector3 pos, Vector3 scale, Vector3 euler = default)
+            => Part(root.transform, type, c, pos, scale, euler);
+
+        private static GameObject Part(Transform parent, PrimitiveType type, Color c, Vector3 pos, Vector3 scale, Vector3 euler = default)
         {
             var go = GameObject.CreatePrimitive(type);
             Object.Destroy(go.GetComponent<Collider>());
-            go.transform.SetParent(root.transform, false);
+            go.transform.SetParent(parent, false);
             go.transform.localPosition = pos;
             go.transform.localScale = scale;
             go.transform.localEulerAngles = euler;

@@ -13,6 +13,18 @@ namespace DreamCraft.World
         public Camera Cam;
         public System.Action<Vector2> OnTap;
         public bool InputEnabled = true;
+        /// <summary>잠금 중: 카메라가 숲을 천천히 돌아요</summary>
+        public bool AutoOrbit;
+
+        // ---- 연출(투어) ----
+        private bool _touring;
+        private float _tourT, _tourDur;
+        private Vector3 _tourTarget;
+        private float _tourTargetYaw;
+        private float _startYaw, _startPitch, _startDist;
+        private Vector3 _startPivot;
+        private System.Action _tourEnd;
+        public bool IsTouring => _touring;
 
         private float _yaw = 45f, _pitch = 40f, _distance = 18f;
         private Vector2 _downPos, _lastPos;
@@ -22,8 +34,66 @@ namespace DreamCraft.World
 
         private void LateUpdate()
         {
-            if (InputEnabled) HandleInput();
+            if (_touring) UpdateTour();
+            else
+            {
+                if (InputEnabled) HandleInput();
+                if (AutoOrbit) _yaw += 4f * Time.deltaTime;
+            }
             ApplyCamera();
+        }
+
+        /// <summary>
+        /// duration 동안: 앞 70%는 숲을 크게 돌며 구경, 뒤 30%는 target(동물)에게 다가가서 얼굴 쪽을 비춰요.
+        /// targetFacingYaw: 대상이 바라보는 방향(도)
+        /// </summary>
+        public void PlayTour(Vector3 target, float targetFacingYaw, float duration, System.Action onEnd)
+        {
+            _touring = true;
+            _tourT = 0f; _tourDur = duration;
+            _tourTarget = target;
+            _tourTargetYaw = targetFacingYaw + 180f + 30f; // 정면에서 살짝 비스듬히
+            _startYaw = _yaw; _startPitch = _pitch; _startDist = _distance;
+            _startPivot = Pivot.localPosition;
+            _tourEnd = onEnd;
+        }
+
+        public void StopTour()
+        {
+            _touring = false;
+            _tourEnd = null;
+            Pivot.localPosition = Vector3.zero;
+            _pitch = 40f; _distance = 18f;
+        }
+
+        private void UpdateTour()
+        {
+            _tourT += Time.deltaTime;
+            float split = _tourDur * 0.7f;
+            const float midPitch = 26f, midDist = 12f, sweep = 220f;
+            if (_tourT < split)
+            {
+                float u = Mathf.SmoothStep(0f, 1f, _tourT / split);
+                _yaw = _startYaw + sweep * u;
+                _pitch = Mathf.Lerp(_startPitch, midPitch, u);
+                _distance = Mathf.Lerp(_startDist, midDist, u) + Mathf.Sin(u * Mathf.PI) * 3f; // 살짝 멀어졌다 다가옴
+                Pivot.localPosition = Vector3.Lerp(_startPivot, Vector3.zero, u);
+            }
+            else
+            {
+                float v = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((_tourT - split) / (_tourDur - split)));
+                _yaw = Mathf.LerpAngle(_startYaw + sweep, _tourTargetYaw, v);
+                _pitch = Mathf.Lerp(midPitch, 16f, v);
+                _distance = Mathf.Lerp(midDist, 4.2f, v);
+                Pivot.localPosition = Vector3.Lerp(Vector3.zero, _tourTarget + Vector3.up * 0.5f, v);
+            }
+
+            if (_tourT >= _tourDur)
+            {
+                _touring = false;
+                var end = _tourEnd; _tourEnd = null;
+                end?.Invoke(); // 카메라는 마지막 장면에 머물러요
+            }
         }
 
         private void HandleInput()

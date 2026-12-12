@@ -34,6 +34,9 @@ namespace DreamCraft.World
 
         public WorldInput Controls { get; private set; }
 
+        private bool _night;           // 잠금 중이면 동물들이 잠들어 있음
+        private Coroutine _cinematic;
+
         public void Init(PlayerData data, string worldId, Camera cam)
         {
             _data = data; _worldId = worldId; _cam = cam;
@@ -89,7 +92,64 @@ namespace DreamCraft.World
             go.transform.localPosition = new Vector3(p.x, 0, p.z);
             go.transform.localEulerAngles = new Vector3(0, p.rotY, 0);
             go.AddComponent<PlacedItemTag>().Placement = p;
+            var animal = go.GetComponent<AnimalSleep>();
+            if (animal != null) { if (_night) animal.SleepInstant(); else animal.WakeInstant(); }
             _spawned.Add(go);
+        }
+
+        /// <summary>잠금 시작/끝: 동물을 재우거나 깨우고, 카메라 자동 회전</summary>
+        public void SetLockedNight(bool locked)
+        {
+            if (_night == locked) return;
+            StopCinematic();
+            _night = locked;
+            Controls.AutoOrbit = locked;
+            foreach (var go in _spawned)
+            {
+                var a = go != null ? go.GetComponent<AnimalSleep>() : null;
+                if (a == null) continue;
+                if (locked) a.SleepInstant(); else a.WakeInstant();
+            }
+        }
+
+        /// <summary>
+        /// "잠금 포기" 10초 연출: 숲을 한 바퀴 둘러보고, 마지막에 동물이 잠드는 모습을 비춰요.
+        /// 동물이 없으면 가장 최근에 놓은 물건, 아무것도 없으면 숲 가운데를 비춰요.
+        /// </summary>
+        public void PlayGiveUpCinematic(float duration, System.Action onEnd)
+        {
+            StopCinematic();
+            GameObject target = null;
+            for (int i = _spawned.Count - 1; i >= 0 && target == null; i--)
+                if (_spawned[i] != null && _spawned[i].GetComponent<AnimalSleep>() != null) target = _spawned[i];
+            if (target == null && _spawned.Count > 0) target = _spawned[_spawned.Count - 1];
+
+            var pos = target != null ? target.transform.localPosition : Vector3.zero;
+            float facing = target != null ? target.transform.localEulerAngles.y : 0f;
+            var animal = target != null ? target.GetComponent<AnimalSleep>() : null;
+            if (animal != null) animal.WakeInstant(); // 잠깐 깨어 있다가 마지막에 잠들기
+
+            Controls.PlayTour(pos, facing, duration, onEnd);
+            if (animal != null) _cinematic = StartCoroutine(SleepLater(animal, duration * 0.72f, duration * 0.25f));
+        }
+
+        private System.Collections.IEnumerator SleepLater(AnimalSleep animal, float delay, float fallSeconds)
+        {
+            yield return new WaitForSeconds(delay);
+            if (animal != null) animal.FallAsleep(fallSeconds);
+            _cinematic = null;
+        }
+
+        public void StopCinematic()
+        {
+            if (_cinematic != null) { StopCoroutine(_cinematic); _cinematic = null; }
+            if (Controls != null) Controls.StopTour(); // 카메라를 숲 가운데로 되돌림
+            if (_night)
+                foreach (var go in _spawned)
+                {
+                    var a = go != null ? go.GetComponent<AnimalSleep>() : null;
+                    if (a != null && !a.IsAsleep) a.FallAsleep(1.5f);
+                }
         }
 
         public void SetMode(Mode mode, string itemId = null)
