@@ -20,5 +20,16 @@ namespace DreamCraft.EditorTools
             importer.isReadable = true;
             importer.addCollider = false;
         }
+
+        /// <summary>재료 아이콘(Resources/Icons): 투명 배경, 압축 없이 선명하게</summary>
+        private void OnPreprocessTexture()
+        {
+            if (!assetPath.Contains("DreamCraft/Resources/Icons/")) return;
+            var t = (TextureImporter)assetImporter;
+            t.textureType = TextureImporterType.Sprite;
+            t.alphaIsTransparency = true;
+            t.mipmapEnabled = false;
+            t.textureCompression = TextureImporterCompression.Uncompressed;
+        }
     }
 }

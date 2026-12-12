@@ -163,6 +163,13 @@ namespace DreamCraft.Game
             Save(); NotifyChanged();
         }
 
+        /// <summary>상자 열기 연출이 끝난 뒤 조용히 받기 (안내 문구 없이)</summary>
+        public void ClaimRewardQuiet()
+        {
+            if (!Sleep.ClaimReward()) return;
+            Save(); NotifyChanged();
+        }
+
         public void ClaimReward()
         {
             var mats = Data.pendingReward.materials;

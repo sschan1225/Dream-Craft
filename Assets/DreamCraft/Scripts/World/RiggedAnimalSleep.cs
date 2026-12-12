@@ -20,7 +20,8 @@ namespace DreamCraft.World
 
         private Transform _pose;
         private Animator _animator;
-        private float _height, _drop;
+        private float _height, _drop, _tilt;
+        private Vector3 _hipPivot;
         private readonly List<Joint> _joints = new List<Joint>(); // 부모 → 자식 순서
         private bool _applied;
 
@@ -31,6 +32,7 @@ namespace DreamCraft.World
         private class Solution
         {
             public float DropRatio;                       // 엉덩이 높이 대비 내려가는 비율
+            public float Tilt;                            // 몸 앞쪽을 숙이는 각도 (사슴처럼 앞이 높은 동물)
             public readonly Dictionary<string, float> Angles = new Dictionary<string, float>();
         }
 
@@ -71,6 +73,8 @@ namespace DreamCraft.World
                 Cache[_cacheKey] = sol;
             }
             _drop = hipY * sol.DropRatio;
+            _tilt = sol.Tilt;
+            var hl = Local(hip); _hipPivot = new Vector3(0f, hl.y, hl.z);
 
             // 다리/꼬리/목 뼈에 각도 연결
             foreach (var kv in sol.Angles)
@@ -89,10 +93,11 @@ namespace DreamCraft.World
         private Solution Solve(Dictionary<string, Transform> bones, float hipY)
         {
             var sol = new Solution();
-            Vector2 P(Transform t) { var p = Local(t); return new Vector2(p.y, p.z); } // (높이, 앞뒤)
-
             var thigh = bones["thigh.L"];
             var hipBone = thigh.parent != null && thigh.parent.name.StartsWith("shoulder") ? thigh.parent : thigh;
+            var hipPt = new Vector2(Local(hipBone).y, Local(hipBone).z);
+            // (높이, 앞뒤). 몸을 숙이는 경우 엉덩이를 축으로 숙인 뒤의 위치
+            Vector2 P(Transform t) { var p = Local(t); return Rot(new Vector2(p.y, p.z), hipPt, sol.Tilt); }
 
             // 앞다리 뿌리 (호랑이: shoulder.L / 말·사슴·강아지: front_shoulder.L)
             Transform frontRoot = null;
@@ -100,6 +105,14 @@ namespace DreamCraft.World
                 && frontThigh.parent != thigh && !IsAncestorOrSelf(frontThigh.parent, hipBone))
                 frontRoot = frontThigh.parent;
             bool quadruped = frontRoot != null;
+
+            // 사슴처럼 가슴이 엉덩이보다 높으면, 엎드릴 때 앞쪽을 숙여서 가슴도 땅에 닿게 (안 그러면 앞다리를 든 것처럼 보임)
+            if (quadruped && _tuckFront)
+            {
+                var f = new Vector2(Local(frontRoot).y, Local(frontRoot).z);
+                float dy = f.x - hipPt.x, dz = f.y - hipPt.y;
+                if (dz > 0.01f && dy > 0.03f * hipY) sol.Tilt = Mathf.Min(22f, Mathf.Atan2(dy, dz) * Mathf.Rad2Deg * 0.9f);
+            }
 
             // 꼬리 뿌리: 꼬리 끝("spine")에서 올라가다 엉덩이 쪽 몸통에 닿기 직전 뼈 (네발 동물만)
             Transform tailRoot = null;
@@ -126,7 +139,7 @@ namespace DreamCraft.World
                 if (!kv.Key.StartsWith("spine")) continue;
                 if (tailRoot != null && IsAncestorOrSelf(tailRoot, t)) continue;
                 if (neckRoot != null && IsAncestorOrSelf(neckRoot, t)) continue;
-                drop = Mathf.Min(drop, Local(t).y - hipY * 0.05f);
+                drop = Mathf.Min(drop, P(t).x - hipY * 0.05f);
             }
             drop = Mathf.Max(0f, drop);
             sol.DropRatio = hipY > 0.0001f ? drop / hipY : 0f;
@@ -161,17 +174,17 @@ namespace DreamCraft.World
             }
 
             // 꼬리/목: 땅에 박히면 필요한 만큼만 들어 올리기
-            if (tailRoot != null) sol.Angles[tailRoot.name] = LiftAngle(tailRoot, drop, hipY, +1);
-            if (neckRoot != null) sol.Angles[neckRoot.name] = LiftAngle(neckRoot, drop, hipY, -1);
+            if (tailRoot != null) sol.Angles[tailRoot.name] = LiftAngle(tailRoot, drop, hipY, +1, P);
+            if (neckRoot != null) sol.Angles[neckRoot.name] = LiftAngle(neckRoot, drop, hipY, -1, P);
             return sol;
         }
 
         /// <summary>뼈와 그 아래 모든 뼈가 땅 위에 있도록 하는 가장 작은 회전 (sign: +1 꼬리는 뒤로 들기, -1 목은 위로 들기)</summary>
-        private float LiftAngle(Transform root, float drop, float hipY, int sign)
+        private float LiftAngle(Transform root, float drop, float hipY, int sign, System.Func<Transform, Vector2> P)
         {
-            var c = new Vector2(Local(root).y, Local(root).z);
+            var c = P(root);
             var pts = new List<Vector2>();
-            foreach (var t in root.GetComponentsInChildren<Transform>()) { var p = Local(t); pts.Add(new Vector2(p.y, p.z)); }
+            foreach (var t in root.GetComponentsInChildren<Transform>()) pts.Add(P(t));
             for (int a = 0; a <= 90; a += 5)
             {
                 float minY = float.MaxValue;
@@ -292,7 +305,10 @@ namespace DreamCraft.World
 
             // 몸 낮추기 + 깊은 숨
             float breath = s * Mathf.Sin((Time.time + _seed) * 1.3f) * 0.025f;
-            _pose.localPosition = Vector3.down * (_drop * s);
+            // 엉덩이를 축으로 앞쪽 숙이기 + 낮추기
+            var tiltRot = Quaternion.AngleAxis(_tilt * s, Vector3.right);
+            _pose.localRotation = tiltRot;
+            _pose.localPosition = Vector3.down * (_drop * s) + (_hipPivot - tiltRot * _hipPivot);
             _pose.localScale = new Vector3(1f + breath, 1f + breath * 0.6f, 1f);
 
             // 다리 접기: 부모 뼈부터 몸의 오른쪽 축으로 회전

@@ -215,6 +215,34 @@ namespace DreamCraft.UI
             }
         }
 
+        // ===== 재료 아이콘 (Resources/Icons/{재료 id}.png) =====
+        private static readonly System.Collections.Generic.Dictionary<string, Sprite> Icons = new System.Collections.Generic.Dictionary<string, Sprite>();
+
+        public static Sprite MaterialIcon(string id)
+        {
+            if (Icons.TryGetValue(id, out var sp) && sp != null) return sp;
+            sp = Resources.Load<Sprite>("Icons/" + id);
+            if (sp == null)
+            {
+                var tex = Resources.Load<Texture2D>("Icons/" + id);
+                if (tex != null) sp = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);
+            }
+            Icons[id] = sp;
+            return sp;
+        }
+
+        /// <summary>재료 그림 하나 (고정 크기)</summary>
+        public static Image Icon(Transform parent, string materialId, float size)
+        {
+            var img = Panel(parent, "Icon:" + materialId, Color.white);
+            img.sprite = MaterialIcon(materialId);
+            img.preserveAspect = true;
+            img.raycastTarget = false;
+            Size(img, size, size);
+            img.rectTransform.sizeDelta = new Vector2(size, size);
+            return img;
+        }
+
         // ===== 기본 조립 =====
 
         public static Canvas CreateCanvas(Transform parent, string name, int sortOrder)
@@ -436,6 +464,7 @@ namespace DreamCraft.UI
             _light = _regular = _semi = _bold = _logo = null;
             _round = _outline = _circle = _ring = _glow = null;
             _bg = _vignette = null;
+            Icons.Clear();
         }
     }
 

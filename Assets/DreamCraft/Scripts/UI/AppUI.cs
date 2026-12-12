@@ -523,7 +523,7 @@ namespace DreamCraft.UI
             foreach (var it in pr.items) HeroChip(extras.transform, "+ " + CraftingDatabase.DisplayName(it.id), strong: true);
             if (!string.IsNullOrEmpty(pr.visitorItemId)) HeroChip(extras.transform, CraftingDatabase.DisplayName(pr.visitorItemId) + " 놀러 옴");
             var flex = F.Rect(text, "Flex"); flex.gameObject.AddComponent<LayoutElement>().flexibleHeight = 1;
-            var btn = F.Button(text, "상자 열기", _app.ClaimReward, F.ButtonStyle.Primary, 40, F.PillRadius);
+            var btn = F.Button(text, "상자 열기", () => RewardReveal.Play(transform, _app), F.ButtonStyle.Primary, 40, F.PillRadius);
             btn.image.color = F.TextOnGold;
             F.Size(btn, 130);
         }
@@ -551,7 +551,7 @@ namespace DreamCraft.UI
         }
 
         /// <summary>도형으로 그린 보물 상자 (몸통 + 뚜껑 + 띠 + 자물쇠)</summary>
-        private static void BuildChest(RectTransform box)
+        internal static void BuildChest(RectTransform box)
         {
             var navy = F.TextOnGold;
             var shadow = F.MakeRounded(F.Panel(box, "Shadow", F.WithAlpha(F.GoldDeep, 0.6f)), 40f);
@@ -776,8 +776,14 @@ namespace DreamCraft.UI
                 var v = F.VList(tile, 4, 24);
                 v.childAlignment = TextAnchor.MiddleCenter;
                 var orbHolder = F.Rect(tile.transform, "Orb");
-                F.Size(orbHolder, 84);
-                Orb(orbHolder, MaterialColor(id), 72);
+                F.Size(orbHolder, 100);
+                if (F.MaterialIcon(id) != null)
+                {
+                    var ic = F.Icon(orbHolder, id, 96);
+                    F.Anchor(ic.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(96, 96), Vector2.zero);
+                    ic.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+                }
+                else Orb(orbHolder, MaterialColor(id), 72);
                 F.Size(F.Label(tile.transform, Inventory.Get(d.materials, id).ToString(), 44, F.TextPrimary, TextAnchor.MiddleCenter, W.Bold), 56);
                 F.Size(F.Label(tile.transform, MaterialIds.DisplayName(id), 26, F.TextMuted, TextAnchor.MiddleCenter), 36);
             }
@@ -1021,8 +1027,8 @@ namespace DreamCraft.UI
             h.childControlWidth = h.childControlHeight = true;
             h.childForceExpandWidth = false; h.childForceExpandHeight = false;
             chip.gameObject.AddComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
-            var dot = F.Circle(chip.transform, "Dot", MaterialColor(id), small ? 20 : 24);
-            F.Size(dot, small ? 20 : 24, small ? 20 : 24);
+            if (F.MaterialIcon(id) != null) F.Icon(chip.transform, id, small ? 36 : 42);
+            else { var dot = F.Circle(chip.transform, "Dot", MaterialColor(id), small ? 20 : 24); F.Size(dot, small ? 20 : 24, small ? 20 : 24); }
             string text = small ? count.ToString() : $"{MaterialIds.DisplayName(id)} {count}";
             var t = F.Label(chip.transform, text, small ? 26 : 28, lacking ? F.Rose : F.TextPrimary, TextAnchor.MiddleCenter, W.Semi);
             t.horizontalOverflow = HorizontalWrapMode.Overflow;
