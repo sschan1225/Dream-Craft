@@ -24,7 +24,7 @@ namespace DreamCraft.EditorTools
         /// <summary>재료 아이콘(Resources/Icons): 투명 배경, 압축 없이 선명하게</summary>
         private void OnPreprocessTexture()
         {
-            if (!assetPath.Contains("DreamCraft/Resources/Icons/")) return;
+            if (!assetPath.Contains("DreamCraft/Resources/Icons/") && !assetPath.Contains("DreamCraft/Resources/Reward/")) return;
             var t = (TextureImporter)assetImporter;
             t.textureType = TextureImporterType.Sprite;
             t.alphaIsTransparency = true;

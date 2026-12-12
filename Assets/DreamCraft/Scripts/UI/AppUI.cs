@@ -93,9 +93,9 @@ namespace DreamCraft.UI
             safe.gameObject.AddComponent<SafeArea>();
 
             var screens = F.Stretch(F.Rect(safe, "Screens"));
-            _homeContent = F.ScrollView(screens, Side, 40, (int)TabBarH + 120);
+            _homeContent = F.ScrollView(screens, Side, 60, 80, (int)TabBarH + 50);
             _homeScreen = _homeContent.GetComponentInParent<ScrollRect>().gameObject;
-            _craftContent = F.ScrollView(screens, Side, 40, (int)TabBarH + 120);
+            _craftContent = F.ScrollView(screens, Side, 60, 80, (int)TabBarH + 50);
             _craftScreen = _craftContent.GetComponentInParent<ScrollRect>().gameObject;
             BuildWorldScreen(screens);
             BuildTabBar(safe);
@@ -338,13 +338,18 @@ namespace DreamCraft.UI
             var canvas = F.CreateCanvas(transform, "ToastCanvas", 200);
             var safe = F.Stretch(F.Rect(canvas.transform, "Safe"));
             safe.gameObject.AddComponent<SafeArea>();
-            var bg = F.MakeRounded(F.Panel(safe, "Toast", F.WithAlpha(F.Navy, 0.96f)), 60f);
-            F.AddOutline(bg, 60f, F.WithAlpha(F.LavenderSoft, 0.25f));
+            var holder = F.Rect(safe, "Toast");
+            F.Anchor(holder, new Vector2(0.5f, 1f), new Vector2(940, 120), new Vector2(0, -40));
+            var shadow = F.Panel(holder, "Shadow", new Color(0.02f, 0.01f, 0.08f, 0.55f));
+            shadow.sprite = F.GlowSprite; shadow.raycastTarget = false;
+            F.Stretch(shadow.rectTransform, -70, -70, -40, -80);
+            var bg = F.MakeRounded(F.Panel(holder, "Bg", new Color(0.13f, 0.11f, 0.30f, 1f)), 40f);
+            F.AddOutline(bg, 40f, F.WithAlpha(F.LavenderSoft, 0.25f));
             bg.raycastTarget = false;
-            F.Anchor(bg.rectTransform, new Vector2(0.5f, 1f), new Vector2(940, 120), new Vector2(0, -40));
+            F.Stretch(bg.rectTransform);
             _toast = F.Label(bg.transform, "", 34, F.TextPrimary, TextAnchor.MiddleCenter, W.Semi);
             F.Stretch(_toast.rectTransform, 30, 30, 0, 0);
-            _toastGroup = bg.gameObject.AddComponent<CanvasGroup>();
+            _toastGroup = holder.gameObject.AddComponent<CanvasGroup>();
             _toastGroup.alpha = 0; _toastGroup.blocksRaycasts = false;
         }
 
@@ -394,7 +399,11 @@ namespace DreamCraft.UI
             if (_toastTimer > 0)
             {
                 _toastTimer -= Time.unscaledDeltaTime;
-                _toastGroup.alpha = Mathf.Clamp01(_toastTimer / 0.4f);
+                // 위에서 살짝 내려오고, 끝날 때 위로 올라가며 사라짐 (반투명하게 겹쳐 보이는 시간을 짧게)
+                float shown = 2.8f - _toastTimer;
+                float a = Mathf.Min(Mathf.Clamp01(shown / 0.18f), Mathf.Clamp01(_toastTimer / 0.18f));
+                _toastGroup.alpha = a;
+                ((RectTransform)_toastGroup.transform).anchoredPosition = new Vector2(0, -40 + (1f - a) * 50f);
             }
             UpdateCountdown();
             UpdateTimeTexts();
@@ -461,7 +470,7 @@ namespace DreamCraft.UI
             F.Size(_statusText, 50);
             F.Size(F.Rect(c, "Gap"), 10);
 
-            if (d.pendingReward.HasValue) RewardHero(c, d);
+            if (d.rewardBoxes.Count > 0) RewardHero(c, d);
 
             ScheduleCard(c, d);
             AutoLockCard(c, d);
@@ -481,95 +490,86 @@ namespace DreamCraft.UI
         }
 
         /// <summary>
-        /// 보상 상자 카드: 홈 맨 위에, 금빛으로 크게. 상자 그림이 천천히 숨 쉬듯 움직이고 빛이 퍼져요.
+        /// 보상 상자 카드: 홈 맨 위. 어두운 유리 카드 + 얇은 금테 + 상자 뒤 은은한 금빛.
+        /// 내용물은 미리 보여주지 않아요 (열 때의 기대감). 상자가 여러 개면 "한번에 열기"도.
         /// </summary>
         private void RewardHero(Transform c, PlayerData d)
         {
-            var card = F.MakeRounded(F.Panel(c, "RewardHero", F.Gold), F.CardRadius);
-            F.Size(card, 630);
+            int boxes = d.rewardBoxes.Count;
+            var card = F.MakeRounded(F.Panel(c, "RewardHero", new Color(0.12f, 0.10f, 0.29f, 0.96f)), F.CardRadius);
+            F.Size(card, 560);
             card.gameObject.AddComponent<RectMask2D>();
 
-            // 은은한 빛 (오른쪽 위에서 퍼짐)
-            var glow = F.Circle(card.transform, "Glow", new Color(1f, 0.97f, 0.85f, 0.55f), 760);
-            F.Anchor(glow.rectTransform, new Vector2(1f, 1f), new Vector2(760, 760), new Vector2(200, 260));
-            var glow2 = F.Circle(card.transform, "Glow2", F.WithAlpha(F.GoldDeep, 0.35f), 600);
-            F.Anchor(glow2.rectTransform, new Vector2(0f, 0f), new Vector2(600, 600), new Vector2(-260, -300));
-            // 작은 반짝임
-            Sparkle(card.transform, new Vector2(-170, -90), 18);
-            Sparkle(card.transform, new Vector2(-330, -200), 12);
-            Sparkle(card.transform, new Vector2(-110, -300), 10);
+            // 위쪽에서 떨어지는 아주 옅은 빛 + 상자 뒤 금빛
+            var wash = F.Panel(card.transform, "Wash", new Color(0.62f, 0.54f, 1f, 0.10f));
+            wash.sprite = F.GlowSprite; wash.raycastTarget = false;
+            F.Anchor(wash.rectTransform, new Vector2(0.3f, 1f), new Vector2(900, 520), new Vector2(0, 220));
+            var glow = F.Panel(card.transform, "Glow", new Color(1f, 0.80f, 0.42f, 0.30f));
+            glow.sprite = F.GlowSprite; glow.raycastTarget = false;
+            F.Anchor(glow.rectTransform, new Vector2(1f, 1f), new Vector2(560, 480), new Vector2(-10, -30));
+            glow.gameObject.AddComponent<Pulse>();
+            Sparkle(card.transform, new Vector2(-330, -70), 34);
+            Sparkle(card.transform, new Vector2(-90, -60), 22);
+            Sparkle(card.transform, new Vector2(-60, -250), 26);
 
-            // 상자 그림
+            // 상자 (그림 두 장: 몸통 + 뚜껑)
             var box = F.Rect(card.transform, "Chest");
-            F.Anchor(box, new Vector2(1f, 1f), new Vector2(250, 230), new Vector2(-70, -80));
+            F.Anchor(box, new Vector2(1f, 1f), new Vector2(330, 330), new Vector2(-34, -36));
             BuildChest(box);
             box.gameObject.AddComponent<Breathe>();
+            if (boxes > 1)
+            {
+                // 쌓인 상자 수: 상자 오른쪽 위 작은 금색 숫자
+                var badge = F.Circle(card.transform, "Count", F.Gold, 64);
+                F.Anchor(badge.rectTransform, new Vector2(1f, 1f), new Vector2(64, 64), new Vector2(-48, -70));
+                var bt = F.Label(badge.transform, boxes.ToString(), 32, F.TextOnGold, TextAnchor.MiddleCenter, W.Bold);
+                F.Stretch(bt.rectTransform);
+            }
 
-            // 글
+            // 글 + 버튼
             var text = F.Rect(card.transform, "Text");
             text.anchorMin = Vector2.zero; text.anchorMax = Vector2.one;
-            text.offsetMin = new Vector2(56, 56); text.offsetMax = new Vector2(-56, -56);
-            var v = F.VList(text, 6);
+            text.offsetMin = new Vector2(56, 52); text.offsetMax = new Vector2(-56, -60);
+            var v = F.VList(text, 10);
             v.childAlignment = TextAnchor.UpperLeft;
-            F.Size(F.Label(text, F.Spaced("REWARD"), 26, F.WithAlpha(F.TextOnGold, 0.7f), TextAnchor.MiddleLeft, W.Bold), 40);
-            F.Size(F.Label(text, "재료 상자가\n도착했어요", 64, F.TextOnGold, TextAnchor.UpperLeft, W.Bold), 170);
-            int total = 0;
-            var pr = d.pendingReward;
-            foreach (var e in pr.materials) total += e.count;
-            F.Size(F.Label(text, $"어젯밤 끝까지 지켜서 받은 선물 · 재료 {total}개", 30, F.WithAlpha(F.TextOnGold, 0.75f)), 50);
-            // 재료 말고 더 들어 있는 것: 연속 기록, 보너스 아이템, 놀러 온 동물
-            var extras = F.HRow(text, 58, 10, false);
-            if (pr.streak >= 2) HeroChip(extras.transform, $"{pr.streak}일 연속");
-            foreach (var it in pr.items) HeroChip(extras.transform, "+ " + CraftingDatabase.DisplayName(it.id), strong: true);
-            if (!string.IsNullOrEmpty(pr.visitorItemId)) HeroChip(extras.transform, CraftingDatabase.DisplayName(pr.visitorItemId) + " 놀러 옴");
+            F.Size(F.Label(text, F.Spaced("MORNING GIFT"), 24, F.Gold, TextAnchor.MiddleLeft, W.Semi), 36);
+            F.Size(F.Label(text, boxes > 1 ? $"상자 {boxes}개가\n기다리고 있어요" : "오늘의 상자가\n도착했어요", 58, F.TextPrimary, TextAnchor.UpperLeft, W.Bold), 160);
+            var first = d.rewardBoxes[0];
+            string sub = boxes > 1 ? "열지 않은 날의 상자도 그대로 남아 있어요"
+                : first.streak >= 2 ? $"{first.streak}일째 잠금을 끝까지 지켰어요" : "어젯밤 잠금을 끝까지 지켰어요";
+            F.Size(F.Label(text, sub, 30, F.TextSecondary), 46);
             var flex = F.Rect(text, "Flex"); flex.gameObject.AddComponent<LayoutElement>().flexibleHeight = 1;
-            var btn = F.Button(text, "상자 열기", () => RewardReveal.Play(transform, _app), F.ButtonStyle.Primary, 40, F.PillRadius);
-            btn.image.color = F.TextOnGold;
-            F.Size(btn, 130);
-        }
 
-        /// <summary>보상 카드 안의 작은 알약 표시 (연속 기록, 보너스 아이템 등)</summary>
-        private static void HeroChip(Transform parent, string text, bool strong = false)
-        {
-            var chip = F.MakeRounded(F.Panel(parent, "Chip", strong ? F.TextOnGold : F.WithAlpha(F.TextOnGold, 0.12f)), 22f);
-            chip.raycastTarget = false;
-            var h = chip.gameObject.AddComponent<HorizontalLayoutGroup>();
-            h.padding = new RectOffset(22, 22, 0, 0);
-            h.childAlignment = TextAnchor.MiddleCenter;
-            h.childControlWidth = h.childControlHeight = true;
-            h.childForceExpandWidth = false; h.childForceExpandHeight = true;
-            chip.gameObject.AddComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
-            var t = F.Label(chip.transform, text, 26, strong ? F.Gold : F.TextOnGold, TextAnchor.MiddleCenter, W.Bold);
-            t.horizontalOverflow = HorizontalWrapMode.Overflow;
+            var row = F.HRow(text, 124, 20, true);
+            if (boxes > 1)
+            {
+                var all = F.Button(row.transform, $"한번에 열기", () => RewardReveal.Play(transform, _app, openAll: true), F.ButtonStyle.Glass, 36, F.PillRadius);
+                F.Size(all, -1, -1, 1);
+            }
+            var open = F.Button(row.transform, boxes > 1 ? "하나씩 열기" : "상자 열기", () => RewardReveal.Play(transform, _app, openAll: false), F.ButtonStyle.Gold, 38, F.PillRadius);
+            F.Size(open, -1, -1, 1);
         }
 
         private static void Sparkle(Transform parent, Vector2 pos, float size)
         {
-            var s = F.Circle(parent, "Sparkle", new Color(1f, 1f, 1f, 0.85f), size);
+            var s = F.Panel(parent, "Sparkle", new Color(1f, 0.95f, 0.82f, 0.9f));
+            s.sprite = F.ResSprite("Reward/box_sparkle"); s.raycastTarget = false;
             F.Anchor(s.rectTransform, new Vector2(1f, 1f), new Vector2(size, size), pos);
             s.gameObject.AddComponent<Twinkle>();
         }
 
-        /// <summary>도형으로 그린 보물 상자 (몸통 + 뚜껑 + 띠 + 자물쇠)</summary>
+        /// <summary>보상 상자 그림 (몸통 + 열린 입구 빛 + 뚜껑). 세 장 모두 같은 크기로 겹쳐요.</summary>
         internal static void BuildChest(RectTransform box)
         {
-            var navy = F.TextOnGold;
-            var shadow = F.MakeRounded(F.Panel(box, "Shadow", F.WithAlpha(F.GoldDeep, 0.6f)), 40f);
-            F.Anchor(shadow.rectTransform, new Vector2(0.5f, 0f), new Vector2(230, 30), new Vector2(0, -8));
-            var body = F.MakeRounded(F.Panel(box, "Body", navy), 26f);
-            F.Anchor(body.rectTransform, new Vector2(0.5f, 0f), new Vector2(220, 130), new Vector2(0, 6));
-            var lid = F.MakeRounded(F.Panel(box, "Lid", F.Lavender), 34f);
-            F.Anchor(lid.rectTransform, new Vector2(0.5f, 0f), new Vector2(236, 84), new Vector2(0, 128));
-            var lidShine = F.MakeRounded(F.Panel(lid.transform, "Shine", F.WithAlpha(Color.white, 0.25f)), 14f);
-            F.Anchor(lidShine.rectTransform, new Vector2(0.5f, 1f), new Vector2(180, 14), new Vector2(0, -14));
-            var band = F.Panel(box, "Band", F.WithAlpha(F.Gold, 0.95f));
-            F.Anchor(band.rectTransform, new Vector2(0.5f, 0f), new Vector2(34, 206), new Vector2(0, 6));
-            var lockPlate = F.MakeRounded(F.Panel(box, "Lock", Color.white), 14f);
-            F.Anchor(lockPlate.rectTransform, new Vector2(0.5f, 0f), new Vector2(56, 60), new Vector2(0, 104));
-            var keyhole = F.Circle(lockPlate.transform, "Hole", navy, 16);
-            F.Anchor(keyhole.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(16, 16), new Vector2(0, 4));
-            keyhole.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-            foreach (var g in box.GetComponentsInChildren<Graphic>()) g.raycastTarget = false;
+            foreach (var name in new[] { "base", "inner", "lid" })
+            {
+                var img = F.Panel(box, name == "base" ? "Body" : name == "inner" ? "Inner" : "Lid", Color.white);
+                img.sprite = F.ResSprite("Reward/box_" + name);
+                img.preserveAspect = true;
+                img.raycastTarget = false;
+                F.Stretch(img.rectTransform);
+                if (name == "inner") img.gameObject.SetActive(false); // 열릴 때만
+            }
         }
 
         private static void SectionTitle(Transform c, string title, string eng)
@@ -1200,7 +1200,7 @@ namespace DreamCraft.UI
         public void OnEndDrag(UnityEngine.EventSystems.PointerEventData e) => End?.Invoke(e);
     }
 
-    /// <summary>천천히 커졌다 작아지며 살짝 떠오르는 움직임 (보상 상자)</summary>
+    /// <summary>천천히 떠오르는 움직임 (보상 상자). 크게 흔들지 않고 숨 쉬듯.</summary>
     public class Breathe : MonoBehaviour
     {
         private Vector2 _base;
@@ -1208,10 +1208,21 @@ namespace DreamCraft.UI
         private void Update()
         {
             float t = Time.unscaledTime;
-            float s = 1f + Mathf.Sin(t * 2.2f) * 0.035f;
+            float s = 1f + Mathf.Sin(t * 1.6f) * 0.012f;
             transform.localScale = new Vector3(s, s, 1f);
-            ((RectTransform)transform).anchoredPosition = _base + new Vector2(0, Mathf.Sin(t * 1.6f) * 8f);
-            transform.localRotation = Quaternion.Euler(0, 0, Mathf.Sin(t * 1.1f) * 2.5f);
+            ((RectTransform)transform).anchoredPosition = _base + new Vector2(0, Mathf.Sin(t * 1.3f) * 7f);
+        }
+    }
+
+    /// <summary>빛이 천천히 밝아졌다 어두워짐</summary>
+    public class Pulse : MonoBehaviour
+    {
+        private Graphic _g; private float _a;
+        private void Start() { _g = GetComponent<Graphic>(); if (_g != null) _a = _g.color.a; }
+        private void Update()
+        {
+            if (_g == null) return;
+            var c = _g.color; c.a = _a * (0.75f + 0.25f * Mathf.Sin(Time.unscaledTime * 1.3f)); _g.color = c;
         }
     }
 

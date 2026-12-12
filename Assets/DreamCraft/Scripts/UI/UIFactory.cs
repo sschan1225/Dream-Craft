@@ -218,16 +218,19 @@ namespace DreamCraft.UI
         // ===== 재료 아이콘 (Resources/Icons/{재료 id}.png) =====
         private static readonly System.Collections.Generic.Dictionary<string, Sprite> Icons = new System.Collections.Generic.Dictionary<string, Sprite>();
 
-        public static Sprite MaterialIcon(string id)
+        public static Sprite MaterialIcon(string id) => ResSprite("Icons/" + id);
+
+        /// <summary>Resources 안의 그림을 Sprite로 (Sprite로 안 들어와 있어도 Texture에서 만들어 줌). 캐시됨.</summary>
+        public static Sprite ResSprite(string path)
         {
-            if (Icons.TryGetValue(id, out var sp) && sp != null) return sp;
-            sp = Resources.Load<Sprite>("Icons/" + id);
+            if (Icons.TryGetValue(path, out var sp) && sp != null) return sp;
+            sp = Resources.Load<Sprite>(path);
             if (sp == null)
             {
-                var tex = Resources.Load<Texture2D>("Icons/" + id);
+                var tex = Resources.Load<Texture2D>(path);
                 if (tex != null) sp = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);
             }
-            Icons[id] = sp;
+            Icons[path] = sp;
             return sp;
         }
 
@@ -426,7 +429,8 @@ namespace DreamCraft.UI
         }
 
         /// <summary>세로 스크롤 영역. 반환값은 내용(Content)을 넣을 곳.</summary>
-        public static RectTransform ScrollView(Transform parent, int sidePadding = 60, int topPadding = 40, int bottomPadding = 260)
+        /// <param name="viewportBottom">아래 탭 바 등에 가려지지 않도록 보이는 영역을 이만큼 위에서 끊어요 (가장자리는 부드럽게 흐려짐)</param>
+        public static RectTransform ScrollView(Transform parent, int sidePadding = 60, int topPadding = 40, int bottomPadding = 260, int viewportBottom = 0)
         {
             var root = Panel(parent, "Scroll", new Color(0, 0, 0, 0));
             Stretch(root.rectTransform);
@@ -436,8 +440,9 @@ namespace DreamCraft.UI
             scroll.movementType = ScrollRect.MovementType.Elastic;
 
             var viewport = Rect(root.transform, "Viewport");
-            Stretch(viewport);
-            viewport.gameObject.AddComponent<RectMask2D>();
+            Stretch(viewport, 0, 0, 0, viewportBottom);
+            var mask = viewport.gameObject.AddComponent<RectMask2D>();
+            if (viewportBottom > 0) mask.softness = new Vector2Int(0, 48);
             viewport.gameObject.AddComponent<Image>().color = new Color(0, 0, 0, 0); // 드래그 받기용
 
             var content = Rect(viewport, "Content");

@@ -84,7 +84,8 @@ namespace DreamCraft.Core
 
             bool eligible = (end - start) >= SleepRules.MinLockDuration
                             && _data.lastRewardDay != day
-                            && !(_data.pendingReward.HasValue && _data.pendingReward.day == day);
+                            && string.CompareOrdinal(day, _data.lastRewardDay ?? "") > 0
+                            && !_data.rewardBoxes.Exists(b => b.day == day);
 
             if (eligible)
             {
@@ -96,19 +97,22 @@ namespace DreamCraft.Core
 
                 string visitor = RewardCalculator.Visitor(HasTotemPlaced(), day);
                 _data.visitorItemId = visitor;
-                _data.pendingReward = new PendingReward
+                _data.rewardBoxes.Add(new PendingReward
                 {
                     day = day,
                     materials = Merge(RewardCalculator.Calculate(end - start, day), RewardCalculator.StreakMaterials(_data.streak, day)),
                     items = Merge(RewardCalculator.BoxItems(end - start, day), RewardCalculator.BonusItems(_data.streak, day)),
                     streak = _data.streak,
                     visitorItemId = visitor,
-                };
+                });
             }
             AddLog(start, end, success: true, rewarded: eligible);
         }
 
-        public bool HasPendingReward => _data.pendingReward.HasValue;
+        public bool HasPendingReward => _data.rewardBoxes.Count > 0;
+        public int PendingBoxCount => _data.rewardBoxes.Count;
+        /// <summary>다음에 열 상자 (가장 오래된 것). 없으면 null</summary>
+        public PendingReward NextBox => _data.rewardBoxes.Count > 0 ? _data.rewardBoxes[0] : null;
 
         private static List<CountEntry> Merge(List<CountEntry> a, List<CountEntry> b)
         {
@@ -123,16 +127,24 @@ namespace DreamCraft.Core
             return false;
         }
 
-        /// <summary>"보상 받기" 버튼. 재료를 인벤토리에 넣고 오늘 보상 완료 처리.</summary>
+        /// <summary>"상자 열기": 가장 오래된 상자 하나를 받아요.</summary>
         public bool ClaimReward()
         {
-            var p = _data.pendingReward;
-            if (!p.HasValue) return false;
+            if (_data.rewardBoxes.Count == 0) return false;
+            var p = _data.rewardBoxes[0];
+            _data.rewardBoxes.RemoveAt(0);
             foreach (var m in p.materials) Inventory.Add(_data.materials, m.id, m.count);
             if (p.items != null) foreach (var it in p.items) Inventory.Add(_data.items, it.id, it.count);
-            _data.lastRewardDay = p.day;
-            _data.pendingReward = new PendingReward();
+            if (string.CompareOrdinal(p.day, _data.lastRewardDay ?? "") > 0) _data.lastRewardDay = p.day;
             return true;
+        }
+
+        /// <summary>"한번에 열기": 쌓인 상자를 모두 받아요. 받은 상자 수를 돌려줘요.</summary>
+        public int ClaimAll()
+        {
+            int n = 0;
+            while (ClaimReward()) n++;
+            return n;
         }
 
         /// <summary>잠금 중에는 스케줄을 바꿀 수 없어요 (꼼수 방지).</summary>

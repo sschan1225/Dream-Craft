@@ -176,7 +176,7 @@ internal static class Program
         sc.Tick(T(4, 23, 30)); sc.GiveUp(T(5, 1));
         Check(sd.streak == 0, "give up resets streak");
         sc.Tick(T(5, 23, 30)); sc.Tick(T(6, 7, 30));
-        Check(sd.streak == 1 && sd.pendingReward.streak == 1, "restart streak at 1");
+        Check(sd.streak == 1 && sd.rewardBoxes[sd.rewardBoxes.Count - 1].streak == 1, "restart streak at 1");
         sc.ClaimReward();
         sc.Tick(T(7, 23, 30)); sc.Tick(T(8, 7, 30)); // 6일 밤은 건너뜀
         Check(sd.streak == 1, "missed night resets streak");
@@ -186,6 +186,23 @@ internal static class Program
         Inventory.Add(ad.materials, MaterialIds.Wood, 4); Inventory.Add(ad.materials, MaterialIds.Leaf, 4); Inventory.Add(ad.materials, MaterialIds.Moonshard, 1);
         Check(RewardCalculator.TryAdopt(ad) && Inventory.Get(ad.items, "deer") == 1 && ad.visitorItemId == "", "adopt visitor");
         Check(CraftingDatabase.Find(SpecialItems.Totem) != null && CraftingDatabase.DisplayName(SpecialItems.MoonLantern) == "달빛 랜턴", "specials findable");
+
+        // --- 상자 쌓임: 안 열면 따로따로 쌓이고, 하나씩 또는 한번에 ---
+        {
+            var bd = PlayerData.CreateNew(T(1, 12));
+            var bc = new SleepController(bd);
+            for (int day = 1; day <= 3; day++) { bc.Tick(T(day, 23, 30)); bc.Tick(T(day + 1, 7, 30)); }
+            Check(bd.rewardBoxes.Count == 3 && bc.PendingBoxCount == 3, "unopened boxes stack (3)");
+            Check(bd.rewardBoxes[0].day == "2026-12-02" && bd.rewardBoxes[2].day == "2026-12-04", "oldest box first");
+            Check(bc.ClaimReward() && bd.rewardBoxes.Count == 2, "open one box");
+            Check(bc.ClaimAll() == 2 && !bc.HasPendingReward, "open all remaining");
+            Check(bd.lastRewardDay == "2026-12-04", "last reward day = newest");
+            // 예전 저장 형식(pendingReward 하나) → 상자 목록으로 옮김
+            var old = PlayerData.CreateNew(T(1, 12));
+            old.pendingReward = new PendingReward { day = "2026-12-05" };
+            old.Sanitize();
+            Check(old.rewardBoxes.Count == 1 && !old.pendingReward.HasValue, "migrate old pending reward");
+        }
 
         Console.WriteLine($"passed {_passed}, failed {_failed}");
         return _failed == 0 ? 0 : 1;

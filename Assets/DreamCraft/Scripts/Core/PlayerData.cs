@@ -75,7 +75,9 @@ namespace DreamCraft.Core
         public SessionSave session = new SessionSave();
         public long lastHandledWindowStartTicks;                   // 이미 처리한 잠금 구간
         public string lastRewardDay = "";                          // 마지막으로 보상 받은 날
-        public PendingReward pendingReward = new PendingReward();
+        public PendingReward pendingReward = new PendingReward();   // (예전 저장 형식, 불러올 때 rewardBoxes로 옮김)
+        /// <summary>아직 열지 않은 보상 상자들 (오래된 것부터). 하루 한 상자, 쌓이면 따로따로 열어요.</summary>
+        public List<PendingReward> rewardBoxes = new List<PendingReward>();
 
         public List<SleepLogEntry> sleepLog = new List<SleepLogEntry>();
 
@@ -127,6 +129,10 @@ namespace DreamCraft.Core
             visitorItemId ??= "";
             pendingReward.items ??= new List<CountEntry>();
             pendingReward.visitorItemId ??= "";
+            rewardBoxes ??= new List<PendingReward>();
+            if (pendingReward.HasValue) { rewardBoxes.Insert(0, pendingReward); pendingReward = new PendingReward(); }
+            rewardBoxes.RemoveAll(b => b == null || !b.HasValue);
+            foreach (var b in rewardBoxes) { b.materials ??= new List<CountEntry>(); b.items ??= new List<CountEntry>(); b.visitorItemId ??= ""; }
             if (GetWorld(ThemeIds.Forest) == null) worlds.Add(new WorldSave { worldId = ThemeIds.Forest });
         }
 

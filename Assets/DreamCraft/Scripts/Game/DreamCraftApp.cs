@@ -164,19 +164,27 @@ namespace DreamCraft.Game
             Save(); NotifyChanged();
         }
 
-        /// <summary>상자 열기 연출이 끝난 뒤 조용히 받기 (안내 문구 없이)</summary>
+        /// <summary>상자 열기 연출이 끝난 뒤 조용히 받기 (가장 오래된 상자 하나)</summary>
         public void ClaimRewardQuiet()
         {
             if (!Sleep.ClaimReward()) return;
             Save(); NotifyChanged();
         }
 
+        /// <summary>"한번에 열기" 연출이 끝난 뒤 쌓인 상자 모두 받기</summary>
+        public void ClaimAllQuiet()
+        {
+            if (Sleep.ClaimAll() == 0) return;
+            Save(); NotifyChanged();
+        }
+
         public void ClaimReward()
         {
-            var mats = Data.pendingReward.materials;
+            var box = Sleep.NextBox;
+            if (box == null) return;
             var parts = new System.Collections.Generic.List<string>();
-            foreach (var m in mats) parts.Add($"{MaterialIds.DisplayName(m.id)} +{m.count}");
-            foreach (var it in Data.pendingReward.items) parts.Add($"{CraftingDatabase.DisplayName(it.id)}!");
+            foreach (var m in box.materials) parts.Add($"{MaterialIds.DisplayName(m.id)} +{m.count}");
+            foreach (var it in box.items) parts.Add($"{CraftingDatabase.DisplayName(it.id)}!");
             if (!Sleep.ClaimReward()) return;
             ShowToast("받았어요! " + string.Join(", ", parts));
             Save(); NotifyChanged();
