@@ -131,7 +131,7 @@ namespace DreamCraft.World
                 {
                     var delta = pos - _lastPos;
                     _yaw += delta.x * 0.25f;
-                    _pitch = Mathf.Clamp(_pitch - delta.y * 0.15f, 5f, 80f);
+                    _pitch = Mathf.Clamp(_pitch - delta.y * 0.15f, 12f, 80f);
                 }
                 _lastPos = pos;
             }

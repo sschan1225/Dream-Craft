@@ -6,7 +6,7 @@ namespace DreamCraft.World
     /// <summary>
     /// 밤하늘에 떠 있는 숲 섬. 
     /// - 윗면: 완만한 언덕 + 부드러운 음영 + 여러 초록이 섞인 잔디 텍스처
-    /// - 옆면/아래: 흙과 보랏빛 바위 지층이 보이는 떠 있는 섬, 가장자리엔 늘어진 덩굴
+    /// - 옆면/아래: 흙과 보랏빛 바위 지층이 보이는 떠 있는 섬, 빙산처럼 뾰족한 아랫부분
     /// - 장식: 가장자리 나무 숲, 풀 무리, 꽃밭, 조약돌, 반딧불 (터치/배치에는 영향 없음)
     /// </summary>
     public class FloatingIsland : MonoBehaviour
@@ -23,8 +23,8 @@ namespace DreamCraft.World
         private static readonly Color Moss = new Color(0.20f, 0.40f, 0.34f);
         private static readonly Color Soil = new Color(0.47f, 0.34f, 0.28f);
         private static readonly Color SoilDark = new Color(0.33f, 0.24f, 0.24f);
-        private static readonly Color RockPurple = new Color(0.36f, 0.32f, 0.48f);
-        private static readonly Color RockDeep = new Color(0.22f, 0.20f, 0.34f);
+        private static readonly Color RockPurple = new Color(0.44f, 0.39f, 0.58f);
+        private static readonly Color RockDeep = new Color(0.27f, 0.24f, 0.42f);
 
         /// <summary>(x,z) 위치의 땅 높이. 아이템을 놓을 때도 이 높이를 써요.</summary>
         public float HeightAt(float x, float z)
@@ -146,9 +146,10 @@ namespace DreamCraft.World
                 float wob = (Mathf.PerlinNoise(u * 12f, 3.3f) - 0.5f) * 0.06f;
                 float vv = v + wob;
                 Color c;
-                if (vv < 0.04f) c = GrassDeep;                                              // 잔디 끝
-                else if (vv < 0.24f) c = Color.Lerp(Soil, SoilDark, (vv - 0.04f) / 0.2f);    // 흙
-                else c = Color.Lerp(RockPurple, RockDeep, Mathf.Clamp01((vv - 0.24f) / 0.76f)); // 바위
+                if (vv < 0.025f) c = GrassDeep;                                             // 잔디 끝
+                else if (vv < 0.07f) c = Color.Lerp(GrassDeep, Soil, (vv - 0.025f) / 0.045f); // 잔디 뿌리 → 흙
+                else if (vv < 0.16f) c = Color.Lerp(Soil, RockPurple, Mathf.SmoothStep(0, 1, (vv - 0.07f) / 0.09f)); // 흙 → 바위
+                else c = Color.Lerp(RockPurple, RockDeep, Mathf.Clamp01((vv - 0.16f) / 0.84f)); // 바위
                 float strata = Mathf.PerlinNoise(u * 3f, vv * 22f);                          // 가로 지층 무늬
                 c *= 0.86f + strata * 0.26f;
                 c.a = 1f;
@@ -165,8 +166,8 @@ namespace DreamCraft.World
             // 큰 섬 몸통: 빙산처럼 아래로 길게 뾰족
             RockBody("IslandSides", transform, Vector3.zero, Radius, 13f, 7.1f, cliff, true, HeightAt);
             // 몸통 아래에 매달린 작은 바위 뿔들 (불규칙한 실루엣)
-            var spikes = new[] { new Vector3(3.2f, -5.5f, 1.4f), new Vector3(-2.6f, -6.2f, -2.4f), new Vector3(0.8f, -7.5f, -3.4f), new Vector3(-3.4f, -4.6f, 2.6f) };
-            float[] sizes = { 2.6f, 2.2f, 1.6f, 1.8f };
+            var spikes = new[] { new Vector3(4.2f, -3.2f, 2.0f), new Vector3(-3.6f, -3.8f, -3.0f), new Vector3(1.2f, -5.0f, -4.6f), new Vector3(-4.6f, -2.8f, 3.4f), new Vector3(5.2f, -2.2f, -3.2f) };
+            float[] sizes = { 3.4f, 3.0f, 2.4f, 2.6f, 2.2f };
             for (int i = 0; i < spikes.Length; i++)
                 RockBody("Spike" + i, transform, spikes[i], sizes[i], sizes[i] * 2.6f, 17.3f * (i + 1), cliff, false, null);
 
@@ -207,15 +208,18 @@ namespace DreamCraft.World
                     float lobe = Mathf.PerlinNoise(cx * 1.3f + seed, sz * 1.3f + t * 1.6f) - 0.5f;
                     float ridge = Mathf.PerlinNoise(cx * 4f + seed * 2f, sz * 4f + t * 0.6f) - 0.5f;
                     // 윗부분은 거의 그대로, 아래로 갈수록 빠르게 좁아짐 (살짝 볼록)
-                    float k = Mathf.Pow(1f - t, 1.35f) * (1f + 0.25f * Mathf.Sin(t * Mathf.PI));
-                    float rad = topRadius * (r == 0 ? 1f : k * 0.98f) * (r == 0 ? 1f : 1f + lobe * 0.45f + ridge * 0.22f);
+                    // 가장자리 바로 아래부터 둥글게 안쪽으로 들어가며 끝으로 갈수록 뾰족 (빙산 모양)
+                    float k = Mathf.Pow(1f - t, 0.62f);
+                    float rough = Mathf.Lerp(0.15f, 1f, Mathf.Clamp01(t * 3f)); // 윗가장자리는 매끈, 아래는 울퉁불퉁
+                    float rad = topRadius * (r == 0 ? 1f : k * 0.97f * (1f + (lobe * 0.5f + ridge * 0.25f) * rough));
                     rad = Mathf.Max(rad, 0f);
                     float x = cx * rad, z = sz * rad;
                     float y = r == 0
                         ? (topHeight != null ? topHeight(x, z) : 0f)
-                        : -t * depth + lobe * depth * 0.08f * (1f - t);
+                        : -t * depth + lobe * depth * 0.06f * (1f - t);
                     // 맨 아래 끝은 한 점으로 살짝 비켜서 자연스럽게
                     if (r == rings - 1) { x = topRadius * 0.12f; z = topRadius * -0.08f; y = -depth; }
+                    else if (r > 0) { x += topRadius * 0.12f * t * t; z -= topRadius * 0.08f * t * t; } // 끝이 살짝 한쪽으로 휘게
                     verts.Add(offset + new Vector3(x, y - (r == 0 ? 0f : 0.02f), z));
                     uvs.Add(new Vector2(s / (float)segs * Mathf.Max(2f, topRadius * 0.5f), 1f - t));
                 }
@@ -299,7 +303,6 @@ namespace DreamCraft.World
             var trees = LowPolyModels.LoadModels("Decor/scenery_tree");
             var pines = LowPolyModels.LoadModels("Decor/scenery_pine");
             var stones = LowPolyModels.LoadModels("Decor/stone");
-            var moss = LowPolyModels.LoadModels("Decor/moss");
 
             Vector3 OnGround(float x, float z) => new Vector3(x, HeightAt(x, z) - 0.02f, z);
             Vector2 RandomIn(float minR, float maxR)
@@ -313,17 +316,31 @@ namespace DreamCraft.World
                 Decor(root, set[rng.Next(set.Length)], OnGround(p.x, p.y), h, R);
             }
 
-            // 1) 섬 가장자리를 두르는 나무 숲 (가운데는 꾸미기 공간으로 비워둠)
-            int treeCount = 22;
-            for (int i = 0; i < treeCount; i++)
+            // 1) 빽빽한 숲: 가운데(꾸미기 공간)를 빼고, 바깥으로 갈수록 촘촘하게
+            var bushes = LowPolyModels.LoadModels("Models/bush");
+            var placed = new List<Vector2>();
+            const float clearing = 5.2f;
+            for (int tries = 0; tries < 2500 && placed.Count < 85; tries++)
             {
-                float a = (i + R() * 0.6f) / treeCount * Mathf.PI * 2f;
-                float rr = Radius - 1.0f - R() * 1.6f;
-                var p = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * rr;
-                bool pine = R() < 0.4f;
-                Put(pine ? pines : trees, p, pine ? 1.8f + R() * 0.9f : 2.2f + R() * 1.4f);
-                // 나무 밑엔 풀
-                for (int k = 0; k < 3; k++) Put(grass, p + new Vector2(Gauss(), Gauss()) * 0.9f, 0.25f + R() * 0.15f);
+                var p = RandomIn(clearing, Radius - 0.6f);
+                float edge = (p.magnitude - clearing) / (Radius - clearing); // 0=안쪽, 1=가장자리
+                if (R() > 0.25f + edge * 0.9f) continue;                      // 바깥쪽일수록 더 많이
+                float minGap = Mathf.Lerp(1.5f, 1.05f, edge);
+                bool ok = true;
+                foreach (var q in placed) if ((q - p).sqrMagnitude < minGap * minGap) { ok = false; break; }
+                if (!ok) continue;
+                placed.Add(p);
+                bool pine = R() < 0.45f;
+                float hgt = pine ? 2.0f + R() * 1.4f : 2.3f + R() * 1.6f;
+                hgt *= Mathf.Lerp(0.8f, 1.15f, edge); // 바깥 나무가 조금 더 커서 숲이 감싸는 느낌
+                Put(pine ? pines : trees, p, hgt);
+                if (R() < 0.5f) Put(grass, p + new Vector2(Gauss(), Gauss()) * 0.7f, 0.25f + R() * 0.15f);
+            }
+            // 나무 사이 덤불
+            for (int i = 0; i < 40; i++)
+            {
+                var p = RandomIn(clearing - 0.5f, Radius - 0.5f);
+                Put(bushes, p, 0.5f + R() * 0.45f);
             }
             // 2) 큰 돌 몇 개
             for (int i = 0; i < 5; i++) Put(stones, RandomIn(Radius - 3f, Radius - 1.2f), 0.9f + R() * 0.8f);
@@ -350,18 +367,6 @@ namespace DreamCraft.World
             }
             // 5) 조약돌
             for (int i = 0; i < 16; i++) Put(pebbles, RandomIn(1f, Radius - 0.6f), 0.08f + R() * 0.1f);
-
-            // 6) 섬 가장자리 아래로 늘어진 덩굴
-            if (moss.Length > 0)
-                for (int i = 0; i < 26; i++)
-                {
-                    float a = (i + R() * 0.5f) / 26f * Mathf.PI * 2f;
-                    var dir = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
-                    var p = dir * (Radius - 0.15f);
-                    var go = LowPolyModels.InstantiateFitted(moss[0], root, 0.7f + R() * 0.7f);
-                    go.transform.localPosition = new Vector3(p.x, HeightAt(p.x, p.z) - (0.7f + R() * 0.5f), p.z);
-                    go.transform.localRotation = Quaternion.LookRotation(-dir);
-                }
 
             // 작은 장식이 많아서 하나로 묶어 그리기 (폰 성능용)
             StaticBatchingUtility.Combine(root.gameObject);
