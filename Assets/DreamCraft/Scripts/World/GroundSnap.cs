@@ -81,7 +81,7 @@ namespace DreamCraft.World
             foreach (var r in GetComponentsInChildren<Renderer>())
             {
                 if (!r.enabled || !r.gameObject.activeInHierarchy) continue;
-                if (r is ParticleSystemRenderer || r is SpriteRenderer || r is LineRenderer || r is TrailRenderer) continue;
+                if (r is SpriteRenderer || r is LineRenderer || r is TrailRenderer) continue; // (파티클 모듈은 프로젝트에 없어서 검사 안 함)
                 if (r.gameObject.name == "Outline") continue;
                 if (r is SkinnedMeshRenderer smr && smr.sharedMesh != null)
                 {
