@@ -102,22 +102,26 @@ internal static class Program
         Check(RewardCalculator.RollBox(0.95) == RewardCalculator.BoxOutcome.Three, "roll 95% -> 3 mats");
         Check(RewardCalculator.RollBox(0.98) == RewardCalculator.BoxOutcome.Soul, "roll 98% -> soul");
         Check(RewardCalculator.RollBox(0.99) == RewardCalculator.BoxOutcome.Moonshard, "roll 99% -> moonshard");
-        Check(RewardCalculator.RollBox(0.995) == RewardCalculator.BoxOutcome.Five, "roll 99.5% -> 5 mats");
+        Check(RewardCalculator.RollBox(0.9930) == RewardCalculator.BoxOutcome.Item, "roll 99.30% -> finished item");
+        Check(RewardCalculator.RollBox(0.9925) == RewardCalculator.BoxOutcome.Moonshard, "roll 99.25% -> moonshard");
         Check(RewardCalculator.RollBox(0.99996) == RewardCalculator.BoxOutcome.Legendary, "roll 99.996% -> legendary");
         {
-            int n = 200000, one = 0, two = 0, soulMat = 0, legend = 0, totalMats = 0;
+            int n = 200000, one = 0, two = 0, soulMat = 0, legend = 0, totalMats = 0, itemBoxes = 0, itemWithMats = 0;
             for (int i = 0; i < n; i++)
             {
                 var key = "d" + i;
                 var m = RewardCalculator.Calculate(TimeSpan.FromHours(8), key);
                 int t = Total(m); totalMats += t;
                 if (t == 1) one++; if (t == 2) two++;
-                if (Total(RewardCalculator.BoxItems(TimeSpan.FromHours(8), key)) > 0) { legend++; Check(t == 0, "legendary box has no mats"); }
+                var bi = RewardCalculator.BoxItems(TimeSpan.FromHours(8), key);
+                if (bi.Count > 0) { if (t != 0) itemWithMats++; if (bi[0].id == SpecialItems.WhiteTiger) legend++; else itemBoxes++; }
                 soulMat += Inventory.Get(m, MaterialIds.Soul);
             }
-            Check(Math.Abs(one / (double)n - 0.755) < 0.01, $"~75% one item (+soul/moonshard 1.5%) ({one / (double)n:P1})");
+            Check(Math.Abs(one / (double)n - 0.763) < 0.01, $"~76.3% one (1 mat 75 + soul 1 + moonshard 0.295) ({one / (double)n:P1})");
             Check(Math.Abs(two / (double)n - 0.20) < 0.01, $"~20% two ({two / (double)n:P1})");
+            Check(itemWithMats == 0, "item box has no mats");
             Check(legend < 20, $"legendary very rare ({legend})");
+            Check(Math.Abs(itemBoxes / (double)n - 0.007) < 0.001, $"finished item ~0.7% ({itemBoxes / (double)n:P2})");
             Check(totalMats / (double)n < 1.4, $"avg mats per box low ({totalMats / (double)n:F2})");
             Console.WriteLine($"  box: avg {totalMats / (double)n:F3} mats, soul {soulMat}, legendary {legend} / {n}");
         }
@@ -162,9 +166,6 @@ internal static class Program
         foreach (var r in CraftingDatabase.All)
             if (r.ItemId == "deer" || r.ItemId == "tiger" || r.ItemId == "horse") allAnimalsNeedSoul &= CraftingDatabase.IsAnimal(r);
         Check(allAnimalsNeedSoul, "animals need soul");
-        int bonusHits = 0;
-        for (int i = 0; i < 2000; i++) if (RewardCalculator.BonusItems(1, "day" + i).Count > 0) bonusHits++;
-        Check(bonusHits > 130 && bonusHits < 280, "bonus ~10% (" + bonusHits + "/2000)");
         Check(RewardCalculator.Visitor(false, "x") == "", "no totem: no visitor");
         int vis = 0;
         for (int i = 0; i < 2000; i++) if (RewardCalculator.Visitor(true, "v" + i) != "") vis++;

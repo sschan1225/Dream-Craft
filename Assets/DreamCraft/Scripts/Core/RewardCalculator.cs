@@ -6,13 +6,13 @@ namespace DreamCraft.Core
     /// <summary>
     /// 잠금을 끝까지 지켰을 때 여는 재료 상자 (하루 한 번, 한 번만 뽑음).
     /// 상자 확률 (합 100%):
-    ///   일반 재료 1개 75% / 2개 20% / 3개 3% / 영혼 1개 1% / 달빛 조각 1개 0.5% / 일반 재료 5개 0.495% / 전설 백호 0.005%
+    ///   일반 재료 1개 75% / 2개 20% / 3개 3% / 영혼 1개 1% / 달빛 조각 1개 0.295% / 완성 아이템 0.7% / 전설 백호 0.005%
     /// "일반 재료 N개"의 한 개 한 개는 나무·돌·잎·꽃잎·솔방울 각 19.8%, 영혼 1%.
     /// 같은 날짜는 항상 같은 결과가 나오도록 날짜로 시드를 고정 (다시 뽑기 방지).
     /// </summary>
     public static class RewardCalculator
     {
-        public enum BoxOutcome { One, Two, Three, Soul, Moonshard, Five, Legendary }
+        public enum BoxOutcome { One, Two, Three, Soul, Moonshard, Item, Legendary }
 
         /// <summary>상자 결과표 (확률은 %)</summary>
         public static readonly (BoxOutcome outcome, double percent)[] BoxTable =
@@ -21,8 +21,8 @@ namespace DreamCraft.Core
             (BoxOutcome.Two, 20.0),
             (BoxOutcome.Three, 3.0),
             (BoxOutcome.Soul, 1.0),
-            (BoxOutcome.Moonshard, 0.5),
-            (BoxOutcome.Five, 0.495),
+            (BoxOutcome.Moonshard, 0.295),
+            (BoxOutcome.Item, 0.7),     // 완성 아이템 (자연 75% / 동물 25%)
             (BoxOutcome.Legendary, 0.005),
         };
 
@@ -65,7 +65,7 @@ namespace DreamCraft.Core
                 case BoxOutcome.One: AddRandom(result, rng, 1); break;
                 case BoxOutcome.Two: AddRandom(result, rng, 2); break;
                 case BoxOutcome.Three: AddRandom(result, rng, 3); break;
-                case BoxOutcome.Five: AddRandom(result, rng, 5); break;
+                case BoxOutcome.Item: break; // 재료 대신 완성 아이템 (BoxItems)
                 case BoxOutcome.Soul: Inventory.Add(result, MaterialIds.Soul, 1); break;
                 case BoxOutcome.Moonshard: Inventory.Add(result, MaterialIds.Moonshard, 1); break;
                 case BoxOutcome.Legendary: break;
@@ -73,13 +73,19 @@ namespace DreamCraft.Core
             return result;
         }
 
-        /// <summary>상자에서 나온 완성 아이템 (전설 백호일 때만)</summary>
+        /// <summary>상자에서 나온 완성 아이템 (0.7% 완성 아이템, 0.005% 전설 백호)</summary>
         public static List<CountEntry> BoxItems(TimeSpan lockedDuration, string dayKey)
         {
             var result = new List<CountEntry>();
             if (lockedDuration < SleepRules.MinLockDuration) return result;
             var rng = new Random(StableHash(dayKey));
-            if (RollBox(rng.NextDouble()) == BoxOutcome.Legendary) Inventory.Add(result, SpecialItems.WhiteTiger, 1);
+            var outcome = RollBox(rng.NextDouble());
+            if (outcome == BoxOutcome.Legendary) Inventory.Add(result, SpecialItems.WhiteTiger, 1);
+            else if (outcome == BoxOutcome.Item)
+            {
+                var r2 = new Random(StableHash(dayKey + "#item"));
+                Inventory.Add(result, Pick(r2, animals: r2.NextDouble() < BonusAnimalShare), 1);
+            }
             return result;
         }
 
@@ -88,8 +94,7 @@ namespace DreamCraft.Core
             for (int i = 0; i < count; i++) Inventory.Add(result, RollMaterial(rng), 1);
         }
 
-        public const double BonusItemChance = 0.10;   // 보너스 완성 아이템
-        public const double BonusAnimalShare = 0.25;  // 보너스 중 동물 비율
+        public const double BonusAnimalShare = 0.25;  // 상자 완성 아이템 중 동물 비율
         public const double VisitorChance = 0.35;     // 꿈 토템이 있을 때 동물이 놀러 올 확률
         public const int StreakMaterialDay = 3, StreakSoulDay = 7, StreakLanternDay = 30;
         public const int StreakMaterialBonus = 3;     // 3일째(7일마다 반복) 추가 재료 수
@@ -118,16 +123,6 @@ namespace DreamCraft.Core
         {
             var result = new List<CountEntry>();
             if (streak > 0 && streak % StreakLanternDay == 0) Inventory.Add(result, SpecialItems.MoonLantern, 1);
-            return result;
-        }
-
-        /// <summary>상자 보너스: 10% 확률로 완성 아이템 하나 (자연 75% / 동물 25%).</summary>
-        public static List<CountEntry> BonusItems(int streak, string dayKey)
-        {
-            var result = new List<CountEntry>();
-            var rng = new Random(StableHash(dayKey + "#bonus"));
-            if (rng.NextDouble() < BonusItemChance)
-                Inventory.Add(result, Pick(rng, animals: rng.NextDouble() < BonusAnimalShare), 1);
             return result;
         }
 
