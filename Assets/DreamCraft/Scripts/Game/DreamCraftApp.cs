@@ -242,10 +242,21 @@ namespace DreamCraft.Game
         {
             if (CraftingDatabase.TryCraft(Data, itemId))
             {
-                ShowToast($"{CraftingDatabase.DisplayName(itemId)} 제작 완료! '내 숲'에서 놓아보세요");
+                ShowToast(CraftingDatabase.IsAnimal(itemId)
+                    ? $"{CraftingDatabase.DisplayName(itemId)}{Josa(CraftingDatabase.DisplayName(itemId), "이", "가")} 숲에 찾아왔어요! '내 숲'에서 자리를 정해주세요"
+                    : $"{CraftingDatabase.DisplayName(itemId)} 완성! '내 숲'에서 놓아보세요");
                 Save(); NotifyChanged();
             }
             else ShowToast("재료가 부족해요");
+        }
+
+        /// <summary>받침 있으면 a, 없으면 b (이/가, 을/를)</summary>
+        public static string Josa(string word, string withFinal, string withoutFinal)
+        {
+            if (string.IsNullOrEmpty(word)) return withoutFinal;
+            char c = word[word.Length - 1];
+            if (c < 0xAC00 || c > 0xD7A3) return withoutFinal;
+            return (c - 0xAC00) % 28 != 0 ? withFinal : withoutFinal;
         }
 
         // ---- 테스트(디버그) 전용 ----

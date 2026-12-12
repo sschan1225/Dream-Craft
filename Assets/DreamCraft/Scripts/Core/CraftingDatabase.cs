@@ -42,13 +42,14 @@ namespace DreamCraft.Core
             new Recipe("mushroom", "버섯", ThemeIds.Forest, (MaterialIds.Petal, 1), (MaterialIds.Stone, 1)),
             new Recipe("log_bench", "통나무 벤치", ThemeIds.Forest, (MaterialIds.Wood, 4)),
             new Recipe("torch", "횃불", ThemeIds.Forest, (MaterialIds.Wood, 2), (MaterialIds.Stone, 1)),
-            new Recipe("tiger", "호랑이", ThemeIds.Forest, (MaterialIds.Stone, 3), (MaterialIds.Wood, 3), (MaterialIds.Soul, 1)),
-            new Recipe("deer", "사슴", ThemeIds.Forest, (MaterialIds.Leaf, 3), (MaterialIds.Petal, 2), (MaterialIds.Wood, 2), (MaterialIds.Soul, 1)),
-            new Recipe("kitty", "고양이", ThemeIds.Forest, (MaterialIds.Leaf, 2), (MaterialIds.Stone, 2), (MaterialIds.Soul, 1)),
-            new Recipe("dog", "강아지", ThemeIds.Forest, (MaterialIds.Wood, 2), (MaterialIds.Pinecone, 2), (MaterialIds.Soul, 1)),
-            new Recipe("horse", "말", ThemeIds.Forest, (MaterialIds.Wood, 5), (MaterialIds.Leaf, 3), (MaterialIds.Soul, 1)),
-            new Recipe("penguin", "펭귄", ThemeIds.Forest, (MaterialIds.Stone, 3), (MaterialIds.Pinecone, 1), (MaterialIds.Soul, 1)),
-            new Recipe("chicken", "닭", ThemeIds.Forest, (MaterialIds.Petal, 2), (MaterialIds.Pinecone, 1), (MaterialIds.Soul, 1)),
+            // 동물은 "만들기"가 아니라 "부르기": 영혼 1 + 그 동물이 좋아하는 것을 두면 숲으로 와요
+            new Recipe("deer", "사슴", ThemeIds.Forest, (MaterialIds.Soul, 1), (MaterialIds.Leaf, 3)),
+            new Recipe("horse", "말", ThemeIds.Forest, (MaterialIds.Soul, 1), (MaterialIds.Leaf, 4)),
+            new Recipe("tiger", "호랑이", ThemeIds.Forest, (MaterialIds.Soul, 1), (MaterialIds.Wood, 3)),
+            new Recipe("dog", "강아지", ThemeIds.Forest, (MaterialIds.Soul, 1), (MaterialIds.Wood, 2)),
+            new Recipe("kitty", "고양이", ThemeIds.Forest, (MaterialIds.Soul, 1), (MaterialIds.Petal, 2)),
+            new Recipe("penguin", "펭귄", ThemeIds.Forest, (MaterialIds.Soul, 1), (MaterialIds.Stone, 3)),
+            new Recipe("chicken", "닭", ThemeIds.Forest, (MaterialIds.Soul, 1), (MaterialIds.Pinecone, 2)),
         };
 
         /// <summary>제작할 수 없는 특별 아이템 (잠으로만 얻는 보상, 유료 아이템)</summary>
@@ -76,6 +77,22 @@ namespace DreamCraft.Core
         {
             foreach (var e in r.Cost) if (e.id == MaterialIds.Soul) return true; // 동물은 모두 영혼이 필요
             return false;
+        }
+
+        /// <summary>동물이 좋아하는 것 (부르기 카드에 보여줌)</summary>
+        public static string AnimalLikes(string itemId)
+        {
+            switch (itemId)
+            {
+                case "deer": return "연한 잎을 좋아해요";
+                case "horse": return "풀(잎)을 듬뿍 좋아해요";
+                case "tiger": return "발톱 긁을 나무를 좋아해요";
+                case "dog": return "물어올 나뭇가지를 좋아해요";
+                case "kitty": return "꽃잎 향기를 좋아해요";
+                case "penguin": return "반짝이는 자갈을 좋아해요";
+                case "chicken": return "솔방울 씨앗을 좋아해요";
+                default: return "";
+            }
         }
 
         public static bool IsAnimal(string itemId) { if (itemId == SpecialItems.WhiteTiger) return true; var r = Find(itemId); return r != null && IsAnimal(r); }

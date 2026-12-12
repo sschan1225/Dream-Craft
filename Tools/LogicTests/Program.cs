@@ -166,6 +166,10 @@ internal static class Program
         foreach (var r in CraftingDatabase.All)
             if (r.ItemId == "deer" || r.ItemId == "tiger" || r.ItemId == "horse") allAnimalsNeedSoul &= CraftingDatabase.IsAnimal(r);
         Check(allAnimalsNeedSoul, "animals need soul");
+        bool summonShape = true;
+        foreach (var r in CraftingDatabase.All)
+            if (CraftingDatabase.IsAnimal(r)) summonShape &= r.Cost.Length == 2 && CraftingDatabase.AnimalLikes(r.ItemId) != "";
+        Check(summonShape, "animals = soul + one favorite (with likes text)");
         Check(RewardCalculator.Visitor(false, "x") == "", "no totem: no visitor");
         int vis = 0;
         for (int i = 0; i < 2000; i++) if (RewardCalculator.Visitor(true, "v" + i) != "") vis++;

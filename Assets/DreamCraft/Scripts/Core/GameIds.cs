@@ -10,7 +10,7 @@ namespace DreamCraft.Core
         public const string Petal = "petal";         // 꽃잎
         public const string Pinecone = "pinecone";   // 솔방울
         public const string Moonshard = "moonshard"; // 달빛 조각 (수면으로만 얻는 희귀 재료)
-        public const string Soul = "soul";           // 영혼 (7일 연속 성공으로만 얻음, 동물 제작에 꼭 필요)
+        public const string Soul = "soul";           // 영혼 (상자 1%, 7일 연속 보상. 동물을 부를 때 꼭 필요)
 
         public static readonly string[] Common = { Wood, Stone, Leaf, Petal, Pinecone };
         public static readonly string[] All = { Wood, Stone, Leaf, Petal, Pinecone, Moonshard, Soul };

@@ -19,14 +19,14 @@ namespace DreamCraft.UI
     public class AppUI : MonoBehaviour
     {
         private enum Tab { Home, Craft, World }
-        private enum CraftFilter { All, Nature, Animal }
+        private enum CraftFilter { Nature, Animal }
 
         private const int Side = 60;            // 화면 좌우 여백
         private const float TabBarH = 170f;
 
         private DreamCraftApp _app;
         private Tab _tab = Tab.Home;
-        private CraftFilter _filter = CraftFilter.All;
+        private CraftFilter _filter = CraftFilter.Nature;
         private bool _devOpen;
 
         private RectTransform _homeContent, _craftContent;
@@ -933,6 +933,7 @@ namespace DreamCraft.UI
             F.Size(F.Rect(c, "Gap"), 20);
             F.Size(F.Label(c, F.Spaced("WORKSHOP"), 26, F.Gold, TextAnchor.MiddleLeft, W.Semi), 40);
             F.Size(F.Label(c, "제작", 76, F.TextPrimary, TextAnchor.MiddleLeft, W.Bold), 100);
+            F.Size(F.Label(c, "자연은 재료로 만들고, 동물은 영혼과 좋아하는 것으로 불러와요", 28, F.TextMuted), 44);
 
             // 가진 재료 (작은 칩)
             // 7종이라 두 줄로 (작은 칩: 아이콘 + 개수)
@@ -949,15 +950,15 @@ namespace DreamCraft.UI
             F.Size(F.Rect(c, "Gap"), 6);
             SearchBar(c);
 
-            // 분류 (전체 / 자연 / 동물)
+            // 자연 만들기 / 동물 부르기
             var seg = F.MakeRounded(F.Panel(c, "Segment", new Color(1, 1, 1, 0.06f)), F.PillRadius);
             F.AddOutline(seg, 50f);
             F.Size(seg, 100);
             var sh = seg.gameObject.AddComponent<HorizontalLayoutGroup>();
             sh.padding = new RectOffset(8, 8, 8, 8); sh.spacing = 6;
             sh.childControlWidth = sh.childControlHeight = sh.childForceExpandWidth = sh.childForceExpandHeight = true;
-            string[] names = { "전체", "자연", "동물" };
-            for (int i = 0; i < 3; i++)
+            string[] names = { "자연 만들기", "동물 부르기" };
+            for (int i = 0; i < 2; i++)
             {
                 var f = (CraftFilter)i;
                 bool on = _filter == f;
@@ -1001,11 +1002,12 @@ namespace DreamCraft.UI
             g.spacing = new Vector2(28, 28);
             g.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
             g.constraintCount = 2;
+            bool searching = !string.IsNullOrEmpty((_search ?? "").Trim()); // 검색 중엔 자연/동물 모두에서 찾아요
             foreach (var r in CraftingDatabase.All)
             {
                 bool animal = CraftingDatabase.IsAnimal(r);
-                if (_filter == CraftFilter.Nature && animal) continue;
-                if (_filter == CraftFilter.Animal && !animal) continue;
+                if (!searching && _filter == CraftFilter.Nature && animal) continue;
+                if (!searching && _filter == CraftFilter.Animal && !animal) continue;
                 if (!MatchesSearch(r)) continue;
                 CraftCard(grid, d, r);
                 shown++;
@@ -1013,7 +1015,6 @@ namespace DreamCraft.UI
             if (shown == 0) Destroy(grid.gameObject);
 
             // 특별 아이템 (제작 불가: 유료 / 잠으로만)
-            if (_filter != CraftFilter.Nature)
             {
                 var specials = new System.Collections.Generic.List<(string id, string desc, string btn, UnityEngine.Events.UnityAction buy, string tag)>
                 {
@@ -1022,6 +1023,8 @@ namespace DreamCraft.UI
                     (SpecialItems.MoonLantern, "30일 연속으로 잠금을 지키면 받을 수 있어요", null, null, "SLEEP ONLY"),
                     (SpecialItems.WhiteTiger, "재료 상자에서 아주 드물게(0.005%) 나오는 전설 동물이에요", null, null, "LEGENDARY"),
                 };
+                // 토템·랜턴은 자연 쪽, 백호는 동물 쪽
+                if (!searching) specials.RemoveAll(x => CraftingDatabase.IsAnimal(x.id) != (_filter == CraftFilter.Animal));
                 specials.RemoveAll(x => !MatchesSearch(CraftingDatabase.Find(x.id)));
                 if (specials.Count > 0) SectionTitle(c, "특별 아이템", "SPECIAL");
                 foreach (var x in specials) { SpecialCard(c, d, x.id, x.desc, x.btn, x.buy, x.tag); shown++; }
@@ -1154,13 +1157,15 @@ namespace DreamCraft.UI
                 F.Stretch(bt.rectTransform);
             }
 
+            bool isAnimal = CraftingDatabase.IsAnimal(r);
             F.Size(F.Label(card.transform, r.DisplayName, 38, F.TextPrimary, TextAnchor.MiddleLeft, W.Semi), 56);
+            if (isAnimal) F.Size(F.Label(card.transform, CraftingDatabase.AnimalLikes(r.ItemId), 24, F.TextMuted), 34);
             var costs = F.HRow(card.transform, 50, 10, false);
             foreach (var e in r.Cost)
                 MaterialChip(costs.transform, e.id, e.count, Inventory.Get(d.materials, e.id) < e.count, small: true);
 
             var flex = F.Rect(card.transform, "Flex"); flex.gameObject.AddComponent<LayoutElement>().flexibleHeight = 1;
-            var btn = F.Button(card.transform, can ? "제작" : "재료 부족", can ? (UnityEngine.Events.UnityAction)(() => _app.Craft(r.ItemId)) : null,
+            var btn = F.Button(card.transform, can ? (isAnimal ? "부르기" : "만들기") : "재료 부족", can ? (UnityEngine.Events.UnityAction)(() => _app.Craft(r.ItemId)) : null,
                 can ? F.ButtonStyle.Primary : F.ButtonStyle.Glass, 32, F.PillRadius);
             if (!can) btn.GetComponentInChildren<Text>().color = F.TextMuted;
             F.Size(btn, 96);
