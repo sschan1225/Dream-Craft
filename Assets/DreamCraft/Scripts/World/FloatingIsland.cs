@@ -17,8 +17,8 @@ namespace DreamCraft.World
 
         // 잔디 색 (텍스처로 부드럽게 섞음)
         private static readonly Color GrassDeep = new Color(0.24f, 0.47f, 0.33f);
-        private static readonly Color GrassMid = new Color(0.32f, 0.56f, 0.34f);
-        private static readonly Color GrassLight = new Color(0.48f, 0.68f, 0.38f);
+        private static readonly Color GrassMid = new Color(0.36f, 0.60f, 0.32f);
+        private static readonly Color GrassLight = new Color(0.50f, 0.72f, 0.36f);
         private static readonly Color Meadow = new Color(0.66f, 0.78f, 0.46f);
         private static readonly Color Moss = new Color(0.20f, 0.40f, 0.34f);
         private static readonly Color Soil = new Color(0.47f, 0.34f, 0.28f);
@@ -317,7 +317,7 @@ namespace DreamCraft.World
             }
 
             // 1) 빽빽한 숲: 가운데(꾸미기 공간)를 빼고, 바깥으로 갈수록 촘촘하게
-            var bushes = LowPolyModels.LoadModels("Models/bush");
+            var bushes = LowPolyModels.LoadModels("Decor/shrub");
             var placed = new List<Vector2>();
             const float clearing = 5.2f;
             for (int tries = 0; tries < 2500 && placed.Count < 85; tries++)
@@ -330,8 +330,8 @@ namespace DreamCraft.World
                 foreach (var q in placed) if ((q - p).sqrMagnitude < minGap * minGap) { ok = false; break; }
                 if (!ok) continue;
                 placed.Add(p);
-                bool pine = R() < 0.45f;
-                float hgt = pine ? 2.0f + R() * 1.4f : 2.3f + R() * 1.6f;
+                bool pine = R() < 0.35f;
+                float hgt = pine ? 2.6f + R() * 1.6f : 2.4f + R() * 1.7f;
                 hgt *= Mathf.Lerp(0.8f, 1.15f, edge); // 바깥 나무가 조금 더 커서 숲이 감싸는 느낌
                 Put(pine ? pines : trees, p, hgt);
                 if (R() < 0.5f) Put(grass, p + new Vector2(Gauss(), Gauss()) * 0.7f, 0.25f + R() * 0.15f);
@@ -340,7 +340,7 @@ namespace DreamCraft.World
             for (int i = 0; i < 40; i++)
             {
                 var p = RandomIn(clearing - 0.5f, Radius - 0.5f);
-                Put(bushes, p, 0.5f + R() * 0.45f);
+                Put(bushes, p, 0.45f + R() * 0.4f);
             }
             // 2) 큰 돌 몇 개
             for (int i = 0; i < 5; i++) Put(stones, RandomIn(Radius - 3f, Radius - 1.2f), 0.9f + R() * 0.8f);

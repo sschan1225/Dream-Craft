@@ -33,7 +33,7 @@ namespace DreamCraft.World
         private static void ResetStatics()
         {
             MatCache.Clear(); ConeMeshes.Clear(); RockMeshes.Clear(); ModelCache.Clear();
-            _baseMat = null;
+            _baseMat = null; _kayKit = null;
         }
 
         public static Material Mat(Color c)
@@ -120,11 +120,25 @@ namespace DreamCraft.World
                 for (int i = 0; i < mats.Length; i++)
                 {
                     if (mats[i] == null) continue;
+                    if (mats[i].name.StartsWith("forest")) { mats[i] = KayKitMat(); changed = true; continue; } // KayKit 숲 팩 (텍스처 한 장)
                     var c = TintFor(mats[i].name);
                     if (c.HasValue) { mats[i] = Mat(c.Value); changed = true; }
                 }
                 if (changed) r.sharedMaterials = mats;
             }
+        }
+
+        private static Material _kayKit;
+
+        /// <summary>KayKit Forest Nature Pack(CC0) 모델이 같이 쓰는 색 텍스처 머티리얼</summary>
+        public static Material KayKitMat()
+        {
+            if (_kayKit != null) return _kayKit;
+            _kayKit = new Material(Mat(Color.white));
+            _kayKit.color = Color.white;
+            _kayKit.mainTexture = Resources.Load<Texture2D>("KayKit/forest_texture");
+            if (_kayKit.HasProperty("_Glossiness")) _kayKit.SetFloat("_Glossiness", 0.12f);
+            return _kayKit;
         }
 
         private static Color? TintFor(string name)

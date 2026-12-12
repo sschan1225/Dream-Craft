@@ -23,6 +23,7 @@
 - `Docs` : Firebase 연결 계획
 
 ## 사용한 무료 에셋
-- Kenney Nature Kit (CC0) – 나무, 덤불, 바위, 버섯, 통나무, 풀, 꽃 (`Assets/DreamCraft/Resources/Models`, `Decor`)
+- Kenney Nature Kit (CC0) – 버섯, 통나무, 꽃 (`Assets/DreamCraft/Resources/Models`, `Decor`)
+- KayKit Forest Nature Pack by Kay Lousberg (CC0, www.kaylousberg.com) – 나무, 덤불, 바위, 풀 (`Resources/KayKit`, `Decor`, `Models`)
 - 주아체 Jua (SIL OFL) – `Assets/DreamCraft/Resources/Fonts`
 - 프리텐다드 Pretendard (SIL OFL) – `Assets/DreamCraft/Resources/Fonts`
